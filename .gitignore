@@ -1,0 +1,15 @@
+# 运行时 / 构建产物
+PukeyOverlay.exe
+overlay_config.json
+game_path.txt
+build/
+dist/
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+*.log
+
+# 编辑器
+.vscode/
+.idea/

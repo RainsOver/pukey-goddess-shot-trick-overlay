@@ -1,0 +1,930 @@
+# -*- coding: utf-8 -*-
+"""
+PUKEY GODDESS SHOT TRICK 辅助浮窗（酒诡助手）
+=================================================
+数据来源：UE4SS 插件 ue4ss/Mods/PukeyBridge 每 0.4 秒写入的
+          %TEMP%\\pukey_overlay_state.json
+功能：
+  * 贴游戏窗口右侧（空间不足时自动贴内侧）
+  * 显示双方醉意/上限
+  * 选杯阶段显示三杯真实度数、喝下结果、爆醉判定、恶魔喝了会怎样
+  * 选酒组合阶段显示组合奖励估算
+  * 恶魔改规则时提示当前规则
+  * 手牌可用性与使用建议
+热键：
+  F9        显示 / 隐藏浮窗
+  Ctrl+F9   切换鼠标穿透（默认穿透，不挡操作）
+"""
+
+import ctypes
+import ctypes.wintypes as wt
+import json
+import os
+import sys
+import tempfile
+import time
+import tkinter as tk
+import tkinter.font as tkfont
+
+# ------------------------------------------------------------------ 配置
+STATE_PATH = os.path.join(tempfile.gettempdir(), "pukey_overlay_state.json")
+BASE_DIR = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
+CONFIG_PATH = os.path.join(BASE_DIR, "overlay_config.json")
+GAME_PROCESS = "PUKEY_GODDESS_SHOT_TRICK-Win64-Shipping.exe"
+WIDTH = 392
+MARGIN = 12
+BG = "#140b13"
+BG2 = "#1e1019"
+FG = "#f3d7e6"
+DIM = "#9b7f90"
+ACCENT = "#ff2e88"
+GOOD = "#59e39a"
+WARN = "#ffc061"
+BAD = "#ff5566"
+BUST_ON_EQUAL = True       # 醉意 + 度数 >= 上限 即爆醉（本作规则）
+
+CARD_INFO = {
+    1: ("查验", "辨认一只酒杯里酒的种类"),
+    2: ("双杯双饮", "选定 2 杯酒饮用"),
+    3: ("冷静", "醉意 -8，但醉意上限永久 -3"),
+    4: ("恶魔的祝福", "特殊强化卡"),
+    5: ("错乱之钟", "干涉选杯 / 逼对手多喝"),
+    6: ("碎杯破局", "打碎酒杯，跳过本轮饮酒"),
+    7: ("兴奋剂", "短时间强化"),
+    8: ("天堂地狱", "把一杯酒变成水或地狱烈酒"),
+    9: ("呕吐之吻", "把自身醉意转移给对方"),
+    10: ("重置一饮", "重抽本轮酒杯"),
+    101: ("恶魔之肝 Lv.1", "被动/强化"), 102: ("恶魔之肝 Lv.2", "被动/强化"),
+    103: ("恶魔之肝 Lv.3", "被动/强化"), 104: ("恶魔之肝 MAX", "被动/强化"),
+    201: ("烂醉 Lv.1", "被动/强化"), 202: ("烂醉 Lv.2", "被动/强化"),
+    203: ("烂醉 Lv.3", "被动/强化"), 204: ("烂醉 MAX", "被动/强化"),
+}
+
+FAMRULE_INFO = {
+    "脑雾": "使用酒证卡所需醉酒度 +20",
+    "双倍": "硬币增减倍率变化",
+}
+
+# 弃牌时的基础保留价值（越高越该留）
+CARD_KEEP_VALUE = {
+    1: 22,    # 查验（浮窗已给真值，价值低）
+    2: 50,    # 双杯双饮
+    3: 85,    # 冷静
+    4: 70,    # 恶魔的祝福
+    5: 72,    # 错乱之钟
+    6: 92,    # 碎杯破局
+    7: 45,    # 兴奋剂
+    8: 58,    # 天堂地狱
+    9: 95,    # 呕吐之吻
+    10: 65,   # 重置一饮
+    101: 30, 102: 30, 103: 30, 104: 30,
+    201: 30, 202: 30, 203: 30, 204: 30,
+}
+
+# 全结局与目标路线（mode 影响战斗内的选杯/出牌建议）
+ENDINGS = [
+    {"key": "perdition", "name": "永劫沉沦", "type": "坏", "mode": "lose_final",
+     "hint": "残机蜡烛耗尽后再输一场",
+     "steps": ["把 LP 掉到 0", "再输掉一场拼酒"]},
+    {"key": "lussuria", "name": "为你沉醉", "type": "坏", "mode": "overkill",
+     "hint": "Level 3 后第 3 次进房间（第 2 次安全）",
+     "steps": ["超醉胜利解锁房间", "第 1 次进房：色欲强化 + 女神碎片前置", "第 3 次进房触发结局（别多进）"]},
+    {"key": "cocytus", "name": "极寒冰狱", "type": "坏", "mode": "normal",
+     "hint": "3 枚受诅咒之魂 + 银钥 + 金钥 → 想开门",
+     "steps": ["输掉对决后去厕所镜子分次取 3 枚受诅咒之魂", "持有白银之钥 + 黄金之钥", "剧情选「想开门」"]},
+    {"key": "darling_died", "name": "甜心已死", "type": "坏", "mode": "lose_overkill",
+     "hint": "以超醉输掉，醒后走楼梯（50%/5%）",
+     "steps": ["蜡烛有余量时，让自己超过上限 10 点输掉", "厕所醒来选走楼梯摔死"]},
+    {"key": "self_pollution", "name": "自我亵渎", "type": "坏", "mode": "cooloff3",
+     "hint": "同一局用「冷静」3 次",
+     "steps": ["一场比赛内使用冷静 3 次", "角色先倒下触发结局"]},
+    {"key": "pandora", "name": "潘多拉魔盒", "type": "坏", "mode": "normal",
+     "hint": "按顺序看三幅画：梵房间→洗手间→盔甲旁",
+     "steps": ["首次进梵房间调查里面的画", "调查洗手间的画", "调查酒吧盔甲旁的画"]},
+    {"key": "hell_within", "name": "心生地狱", "type": "坏", "mode": "normal",
+     "hint": "封闭地狱路线失败",
+     "steps": ["无女神碎片时选「想封闭地狱」", "或有碎片后回忆选「畏惧现实的痛苦」"]},
+    {"key": "stars", "name": "重见繁星", "type": "伪真", "mode": "normal",
+     "hint": "银钥 + 金钥、受诅咒之魂 <3 → 想开门",
+     "steps": ["持有白银之钥 + 黄金之钥", "受诅咒之魂少于 3 枚", "剧情选「想开门」"]},
+    {"key": "goddess", "name": "女神重临", "type": "真", "mode": "normal",
+     "hint": "三钥齐全 → 封闭地狱 → 吞下痛苦 → 再封闭",
+     "steps": ["集齐银钥 / 金钥 / 女神碎片", "最终选择「封闭地狱」并撑过回忆（吞下痛苦）", "打赢最终战后再选「封闭地狱」"]},
+    {"key": "paradise", "name": "失乐园", "type": "好", "mode": "normal",
+     "hint": "同一最终选择节点改选「继续干杯」",
+     "steps": ["三钥齐全", "最终选择选「继续干杯」"]},
+    {"key": "toast", "name": "为地狱干杯", "type": "好", "mode": "normal",
+     "hint": "达成失乐园后通关「地狱的99番胜负」",
+     "steps": ["先达成失乐园", "标题画面进入「地狱的99番胜负」", "通关该模式"]},
+]
+
+# ------------------------------------------------------------------ Win32
+user32 = ctypes.WinDLL("user32", use_last_error=True)
+dwmapi = ctypes.WinDLL("dwmapi")
+kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+
+try:
+    user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
+except Exception:
+    pass
+
+GWL_EXSTYLE = -20
+WS_EX_LAYERED = 0x00080000
+WS_EX_TRANSPARENT = 0x00000020
+WS_EX_TOOLWINDOW = 0x00000080
+WS_EX_NOACTIVATE = 0x08000000
+HWND_TOPMOST = -1
+SWP_NOSIZE = 0x0001
+SWP_NOMOVE = 0x0002
+SWP_NOACTIVATE = 0x0010
+PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+
+
+class RECT(ctypes.Structure):
+    _fields_ = [("left", wt.LONG), ("top", wt.LONG), ("right", wt.LONG), ("bottom", wt.LONG)]
+
+
+class MONITORINFO(ctypes.Structure):
+    _fields_ = [("cbSize", wt.DWORD), ("rcMonitor", RECT), ("rcWork", RECT), ("dwFlags", wt.DWORD)]
+
+
+def find_game_window():
+    target = GAME_PROCESS.lower()
+    found = []
+
+    @ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
+    def enum_proc(hwnd, lparam):
+        if not user32.IsWindowVisible(hwnd):
+            return True
+        pid = wt.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        if not pid.value:
+            return True
+        h = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid.value)
+        if not h:
+            return True
+        try:
+            buf = ctypes.create_unicode_buffer(1024)
+            size = wt.DWORD(1024)
+            if kernel32.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(size)):
+                if os.path.basename(buf.value).lower() == target:
+                    found.append(hwnd)
+                    return False
+        finally:
+            kernel32.CloseHandle(h)
+        return True
+
+    user32.EnumWindows(enum_proc, 0)
+    return found[0] if found else None
+
+
+def window_rect(hwnd):
+    r = RECT()
+    if dwmapi.DwmGetWindowAttribute(wt.HWND(hwnd), 9, ctypes.byref(r), ctypes.sizeof(r)) != 0:
+        user32.GetWindowRect(wt.HWND(hwnd), ctypes.byref(r))
+    return r
+
+
+def monitor_work_area(hwnd):
+    mon = user32.MonitorFromWindow(wt.HWND(hwnd), 2)
+    mi = MONITORINFO()
+    mi.cbSize = ctypes.sizeof(MONITORINFO)
+    if user32.GetMonitorInfoW(mon, ctypes.byref(mi)):
+        return mi.rcWork
+    return RECT(0, 0, user32.GetSystemMetrics(0), user32.GetSystemMetrics(1))
+
+
+def set_clickthrough(hwnd, on):
+    style = user32.GetWindowLongW(wt.HWND(hwnd), GWL_EXSTYLE)
+    style |= WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE
+    if on:
+        style |= WS_EX_TRANSPARENT
+    else:
+        style &= ~WS_EX_TRANSPARENT
+    user32.SetWindowLongW(wt.HWND(hwnd), GWL_EXSTYLE, style)
+
+
+def topmost(hwnd):
+    user32.SetWindowPos(wt.HWND(hwnd), wt.HWND(HWND_TOPMOST), 0, 0, 0, 0,
+                        SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE)
+
+
+def key_down(vk):
+    return (user32.GetAsyncKeyState(vk) & 0x8000) != 0
+
+
+# ------------------------------------------------------------------ 数据
+def load_state():
+    try:
+        # 数据超过 5 秒未刷新，视为游戏已关闭 / 卡死
+        if time.time() - os.path.getmtime(STATE_PATH) > 5:
+            return None
+        with open(STATE_PATH, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return None
+
+
+def fmt_int(v):
+    if isinstance(v, (int, float)):
+        return str(int(v))
+    return "?"
+
+
+def load_config():
+    cfg = {}
+    try:
+        with open(CONFIG_PATH, "r", encoding="utf-8-sig") as f:
+            data = json.load(f) or {}
+        off = data.get("offset")
+        if isinstance(off, list) and len(off) == 2:
+            cfg["offset"] = [int(off[0]), int(off[1])]
+        goal = data.get("goal")
+        if isinstance(goal, str):
+            cfg["goal"] = goal
+    except Exception:
+        pass
+    return cfg
+
+
+def save_config(cfg):
+    try:
+        with open(CONFIG_PATH, "w", encoding="utf-8") as f:
+            json.dump(cfg, f, ensure_ascii=False, indent=2)
+    except Exception:
+        pass
+
+
+def card_usable(c, p):
+    if not c.get("cansel", True) or c.get("sealed") or c.get("face"):
+        return False
+    req = c.get("req") or 0
+    if c.get("reqpct"):
+        return (p.get("alc") or 0) * 100.0 / max(1, p.get("max") or 1) >= req
+    return (p.get("alc") or 0) >= req
+
+
+def build_advice(d, goal=None):
+    p = d.get("p") or {}
+    fam = d.get("fam") or {}
+    glasses = d.get("glasses") or []
+    bottles = d.get("bottles") or []
+    cards = d.get("cards") or []
+    pending_rule = d.get("pending_rule")
+    mode = (goal or {}).get("mode", "normal")
+
+    if pending_rule:
+        stage = "rule"
+    elif glasses:
+        stage = "glass"
+    elif bottles:
+        stage = "bottle"
+    else:
+        stage = "other"
+
+    out = {"p": p, "fam": fam, "glasses": [], "bottles": [], "cards": [],
+           "summary": "", "stage": stage, "pending_rule": pending_rule, "combo": None}
+
+    p_alc = p.get("alc") or 0
+    p_max = p.get("max") or 1
+    f_alc = fam.get("alc") or 0
+    f_max = fam.get("max") or 1
+
+    # ---- 酒杯
+    if glasses and stage == "glass":
+        ordered = sorted(glasses, key=lambda g: g.get("x") if isinstance(g.get("x"), (int, float)) else 0)
+        names = {3: ["左", "中", "右"], 2: ["左", "右"]}.get(len(ordered),
+                                                          [str(i + 1) for i in range(len(ordered))])
+        entries = []
+        for idx, g in enumerate(ordered):
+            a = g.get("a")
+            if a is None:
+                continue
+            after = p_alc + a
+            bust = (after >= p_max) if (a >= 0 and BUST_ON_EQUAL) else (after > p_max if a >= 0 else False)
+            fam_after = f_alc + a
+            entries.append({
+                "g": g, "a": a, "after": after, "bust": bust, "margin": p_max - after,
+                "fam_after": fam_after, "fam_bust": fam_after >= f_max,
+                "fam_over": fam_after - f_max, "pos": names[idx] if idx < len(names) else "",
+                "score": 0.0,
+            })
+
+        safe = [e for e in entries if not e["bust"]]
+        for e in entries:
+            if e["bust"]:
+                e["score"] = -1000.0
+                continue
+            rest = [x["a"] for x in entries if x is not e]
+            fam_next = min(rest) if rest else 0
+            e["fam_next"] = fam_next
+            e["fam_forced_bust"] = (f_alc + fam_next) >= f_max
+            score = 0.0
+            if e["fam_forced_bust"]:
+                score += 1000.0
+            score += fam_next * 4.0
+            score -= e["after"] * 1.0
+            if e["margin"] <= 1 and e["a"] >= 0:
+                score -= 60
+            elif e["margin"] <= 3 and e["a"] >= 0:
+                score -= 15
+            e["score"] = score
+
+        if safe:
+            best = max(safe, key=lambda e: e["score"])
+        else:
+            best = max(entries, key=lambda e: -e["after"]) if entries else None
+        for e in entries:
+            e["best"] = (e is best)
+        out["glasses"] = entries
+
+        if entries:
+            if safe and best is not None:
+                if best.get("fam_forced_bust"):
+                    out["summary"] = "拿这杯！恶魔剩余杯必然爆醉"
+                else:
+                    out["summary"] = (f"推荐选{best['pos']}：{best['g'].get('name')} {best['a']:+d} → "
+                                      f"{best['after']}/{p_max}（余 {best['margin']}）")
+            else:
+                out["summary"] = "本轮三杯喝了都会爆醉 —— 考虑用卡或放弃这轮"
+
+        # ---- 按目标结局覆盖选杯建议
+        if entries:
+            if mode == "lose_overkill":
+                pick = max(entries, key=lambda e: e["after"])
+                for e in entries:
+                    e["best"] = (e is pick)
+                need = (p_max + 10) - p_alc
+                out["summary"] = (f"自爆路线（甜心已死）：选度数最高的杯，"
+                                  f"你的醉意需 ≥ {p_max + 10}（还差 {max(0, need)}）")
+            elif mode == "lose_final" and (d.get("lp") or 0) <= 0:
+                pick = max(entries, key=lambda e: e["after"])
+                for e in entries:
+                    e["best"] = (e is pick)
+                out["summary"] = "残机已为 0：本局输掉即可达成「永劫沉沦」"
+            elif mode in ("overkill", "pukey_finish"):
+                need = (f_max + 10) - f_alc
+                if need > 0:
+                    out["summary"] += f"；超醉还差 {need} 点（她需 ≥ {f_max + 10}）"
+                else:
+                    out["summary"] += "；她已进入超醉区间，收掉这局"
+
+    # ---- 改规则
+    if pending_rule:
+        name = pending_rule.get("name") or "?"
+        desc = FAMRULE_INFO.get(name, "规则效果见游戏内说明")
+        out["summary"] = f"恶魔提出改规则：{name}（{desc}）。左侧「更改」花金币重摇，右侧「接受」直接生效"
+
+    # ---- 酒瓶组合
+    if bottles and stage == "bottle":
+        total = sum((b.get("a") or 0) for b in bottles)
+        special_cnt = sum(1 for b in bottles if b.get("sp"))
+        special = 5 * special_cnt
+        cats = [bool(b.get("sp")) for b in bottles]
+        same = any(cats.count(c) >= 2 for c in (True, False))
+        mult = 1.5 if same else 1.0
+        bonus = int((total + special) * mult)
+        out["combo"] = {"total": total, "special": special, "mult": mult, "bonus": bonus,
+                        "special_cnt": special_cnt}
+        out["summary"] = f"组合奖励 ≈ +{bonus} 金币（基础 {total} + 特殊 {special}）×{mult}"
+        for b in bottles:
+            out["bottles"].append({"a": b.get("a"), "name": b.get("name"), "sp": b.get("sp")})
+
+    # ---- 手牌
+    for c in cards:
+        cid = c.get("id")
+        usable = card_usable(c, p)
+        name, desc = CARD_INFO.get(cid, (c.get("name") or f"#{cid}", "效果未收录"))
+        if c.get("name"):
+            name = c["name"]
+        hint = ""
+        if cid == 1:
+            hint = "浮窗已给真值；仅作「未开封酒杯」前置或叠卡用" if usable else f"醉意需 {c.get('req')}"
+        elif cid == 2:
+            lows = sorted(g.get("a") or 0 for g in glasses)
+            if usable and len(lows) >= 2 and p_alc + lows[0] + lows[1] < p_max - 2:
+                hint = "可选：两杯都低，窗口安全"
+            else:
+                hint = "慎用：可能连喝两杯，注意上限"
+        elif cid == 3:
+            if usable and p_alc / p_max >= 0.7:
+                hint = "推荐：接近上限，降醉意保命（上限会永久-3）"
+            elif usable:
+                hint = "暂不需要，可留着应急"
+            else:
+                hint = f"醉意需 {c.get('req')}"
+        elif cid == 9:
+            if usable and (f_max - f_alc) <= max(8, p_alc):
+                hint = "推荐：把醉意甩给她，可能直接超醉"
+            else:
+                hint = "斩杀或保命用"
+        elif cid == 6:
+            if usable and glasses and all((p_alc + (g.get("a") or 0)) >= p_max for g in glasses):
+                hint = "推荐：这轮必爆，直接跳过饮酒"
+            else:
+                hint = "危险轮保命用"
+        elif cid == 8:
+            hint = "赌狗卡：变水或烈酒，配合浮窗真值决定"
+        elif cid == 10:
+            hint = "酒杯组合不理想时重抽"
+        elif cid == 5:
+            hint = "干扰选杯 / 逼对手多喝"
+        elif cid in (101, 102, 103, 104, 201, 202, 203, 204):
+            hint = "强化卡（被动）"
+        # ---- 按目标结局覆盖出牌建议
+        if mode == "cooloff3" and cid == 3:
+            hint = "自我亵渎：本局用满 3 次冷静（上限会永久 -3×3）"
+        elif mode in ("overkill", "pukey_finish") and cid == 9:
+            hint = "必留：用来把醉意甩给她，做超醉 / 女神碎片收尾"
+        elif mode == "overkill" and cid == 2:
+            hint = "可先囤自己的醉意，再用呕吐之吻一次性甩给她"
+        elif mode in ("lose_overkill", "lose_final") and cid in (3, 6, 9):
+            hint = "这条路线要输：不建议用（会救你或转移醉意）"
+        out["cards"].append({"name": name, "desc": desc, "req": c.get("req"),
+                             "usable": usable, "hint": hint, "id": cid})
+
+    # ---- 弃牌策略（手牌超上限 / 游戏弹出弃牌界面）
+    hand_limit = d.get("hand_limit") or d.get("handlimit") or 4
+    dinfo = d.get("discard") or {}
+    required = int(dinfo.get("required") or 0)
+    disc_active = bool(d.get("discard_mode")) or required > 0
+    over = len(cards) - int(hand_limit or 4)
+    if cards and (disc_active or over >= 3):
+        counts = {}
+        for c in cards:
+            counts[c.get("id")] = counts.get(c.get("id"), 0) + 1
+        dup_seen = {}
+        any_bust = bool(glasses) and all((p_alc + (g.get("a") or 0)) >= p_max for g in glasses)
+        ratio = p_alc / p_max if p_max else 0
+        scored = []
+        for idx, c in enumerate(cards):
+            cid = c.get("id")
+            base = CARD_KEEP_VALUE.get(cid, 30)
+            req = c.get("req") or 0
+            if cid == 1:
+                base -= 12
+            elif cid == 3:
+                base += 15 if ratio > 0.7 else -5
+            elif cid == 2:
+                base += 8 if ratio < 0.5 else -12
+            elif cid == 9:
+                base += 20 if (f_max - f_alc) <= 12 else -10
+            elif cid == 6 and any_bust:
+                base += 15
+            elif cid == 10 and any_bust:
+                base += 10
+            if req > p_max:
+                base -= 30
+            elif req > p_alc:
+                base -= 5
+            # 按目标结局调整留牌价值
+            if mode == "cooloff3" and cid == 3:
+                base += 30
+            elif mode in ("overkill", "pukey_finish") and cid == 9:
+                base += 30
+            elif mode in ("lose_overkill", "lose_final") and cid in (3, 6, 9):
+                base -= 25
+            dup_seen[cid] = dup_seen.get(cid, 0) + 1
+            n = dup_seen[cid]
+            mult = 1.0 if n == 1 else (0.6 if n == 2 else 0.35)
+            scored.append({"idx": idx, "id": cid, "name": out["cards"][idx]["name"],
+                           "score": round(base * mult, 1)})
+        order = sorted(scored, key=lambda x: x["score"])
+        if disc_active:
+            need = required if required > 0 else max(1, over)
+            priority = order[:need]
+            for s in order[:need]:
+                out["cards"][s["idx"]]["discard_mark"] = "弃"
+            for s in order[need:]:
+                out["cards"][s["idx"]]["discard_mark"] = "留"
+        else:
+            need = 0
+            priority = order[:3]
+            for s in priority:
+                out["cards"][s["idx"]]["discard_mark"] = "可弃"
+        out["discard"] = {
+            "active": disc_active,
+            "required": required,
+            "selected": int(dinfo.get("selected") or 0),
+            "need": need,
+            "hand_size": len(cards),
+            "limit": int(hand_limit or 4),
+            "base_limit": not disc_active,
+            "priority": [x["name"] for x in priority],
+        }
+    return out
+
+
+# ------------------------------------------------------------------ 浮窗
+class Overlay:
+    def __init__(self):
+        self.root = tk.Tk()
+        self.root.withdraw()
+        self.root.overrideredirect(True)
+        self.root.attributes("-topmost", True)
+        self.root.attributes("-alpha", 0.95)
+        self.root.configure(bg=BG)
+
+        self.visible = True
+        self.clickthrough = False
+        self.last_sig = None
+        self.last_pos = None
+        self.prev_f9 = False
+        self.drag = None
+        self._gwnd = 0
+        self._last_topmost = 0.0
+        self.cfg = load_config()
+        self.offset = self.cfg.get("offset")   # 相对游戏窗口左上角的偏移 [dx, dy]
+        self.goal_key = self.cfg.get("goal") or "goddess"
+
+        self.f_title = tkfont.Font(family="Microsoft YaHei UI", size=11, weight="bold")
+        self.f_body = tkfont.Font(family="Microsoft YaHei UI", size=10)
+        self.f_small = tkfont.Font(family="Microsoft YaHei UI", size=9)
+        self.f_big = tkfont.Font(family="Microsoft YaHei UI", size=13, weight="bold")
+
+        self.outer = tk.Frame(self.root, bg=BG, padx=12, pady=10)
+        self.outer.pack(fill="both", expand=True)
+
+        self.root.update_idletasks()
+        self.root.deiconify()
+        self.root.update()
+        self.apply_clickthrough()
+        # 启动时不抢游戏焦点
+        gw = find_game_window()
+        if gw:
+            user32.SetForegroundWindow(wt.HWND(gw))
+        else:
+            # 游戏还没开：先停在屏幕右上角等游戏
+            sw = user32.GetSystemMetrics(0)
+            self.root.geometry(f"+{max(0, sw - WIDTH - 40)}+80")
+        self.tick()
+
+    # ---------- window
+    def hwnd(self):
+        try:
+            return int(self.root.wm_frame(), 16)
+        except Exception:
+            return self.root.winfo_id()
+
+    def apply_clickthrough(self):
+        set_clickthrough(self.hwnd(), self.clickthrough)
+        topmost(self.hwnd())
+
+    def current_goal(self):
+        for g in ENDINGS:
+            if g["key"] == self.goal_key:
+                return g
+        return ENDINGS[-1]
+
+    @staticmethod
+    def key_summary(keys):
+        blob = " ".join(str(k).lower() for k in keys)
+        def has(*subs):
+            return any(s in blob for s in subs)
+        if has("silver", "gold", "fragment", "goddess", "piece", "keyitem"):
+            return ("钥匙 银" + ("✓" if has("silver") else "✗")
+                    + " 金" + ("✓" if has("gold") else "✗")
+                    + " 碎片" + ("✓" if has("fragment", "goddess", "piece") else "✗"))
+        return f"钥匙 {len(keys)} 件"
+
+    def cycle_goal(self, step):
+        keys = [g["key"] for g in ENDINGS]
+        try:
+            idx = keys.index(self.goal_key)
+        except ValueError:
+            idx = 0
+        idx = (idx + step) % len(ENDINGS)
+        self.goal_key = ENDINGS[idx]["key"]
+        self.cfg["goal"] = self.goal_key
+        save_config(self.cfg)
+        self.last_sig = None
+
+    def game_hwnd(self):
+        h = self._gwnd
+        if h and user32.IsWindow(ctypes.c_void_p(h)):
+            return h
+        self._gwnd = find_game_window() or 0
+        return self._gwnd or None
+
+    def place(self):
+        if self.drag is not None:
+            return
+        hwnd = self.game_hwnd()
+        w = WIDTH
+        if not hwnd:
+            # 游戏没开：仍然按内容调整尺寸，位置保持不动
+            self.outer.update_idletasks()
+            h = max(60, self.outer.winfo_reqheight())
+            if self.last_pos is None or self.last_pos[2:] != (w, h):
+                self.root.geometry(f"{w}x{h}")
+                self.last_pos = (self.root.winfo_x(), self.root.winfo_y(), w, h)
+            return
+        r = window_rect(hwnd)
+        work = monitor_work_area(hwnd)
+        self.outer.update_idletasks()
+        w = WIDTH
+        h = max(60, self.outer.winfo_reqheight())
+        if self.offset is not None:
+            x = r.left + self.offset[0]
+            y = r.top + self.offset[1]
+        else:
+            x_out = r.right + MARGIN
+            if x_out + w <= work.right - 4:
+                x = x_out
+            else:
+                x = r.right - w - MARGIN
+            y = max(work.top + 8, r.top + 70)
+            if y + h > work.bottom - 8:
+                y = max(work.top + 8, work.bottom - h - 8)
+        # 至少保留 80px 在屏幕内
+        x = max(work.left - w + 80, min(x, work.right - 80))
+        y = max(work.top, min(y, work.bottom - 40))
+        changed = self.last_pos != (x, y, w, h)
+        if changed:
+            self.root.geometry(f"{w}x{h}+{x}+{y}")
+            self.last_pos = (x, y, w, h)
+        now = time.time()
+        if changed or now - self._last_topmost > 3.0:
+            topmost(self.hwnd())
+            self._last_topmost = now
+
+    # ---------- 拖动
+    def drag_start(self, e):
+        self.drag = (e.x_root, e.y_root, self.root.winfo_x(), self.root.winfo_y())
+
+    def drag_move(self, e):
+        if self.drag is None:
+            return
+        x0, y0, wx, wy = self.drag
+        nx = wx + (e.x_root - x0)
+        ny = wy + (e.y_root - y0)
+        self.root.geometry(f"+{nx}+{ny}")
+        self.last_pos = None
+
+    def drag_end(self, e):
+        if self.drag is None:
+            return
+        self.drag = None
+        hwnd = find_game_window()
+        if hwnd:
+            r = window_rect(hwnd)
+            self.offset = [self.root.winfo_x() - r.left, self.root.winfo_y() - r.top]
+            self.cfg["offset"] = self.offset
+            save_config(self.cfg)
+        self.last_pos = None
+
+    # ---------- widgets
+    def clear(self):
+        for ch in self.outer.winfo_children():
+            ch.destroy()
+
+    def label(self, parent, text, font=None, fg=FG, bg=BG, **kw):
+        return tk.Label(parent, text=text, font=font or self.f_body, fg=fg, bg=bg,
+                        anchor="w", justify="left", **kw)
+
+    def bar(self, parent, value, maximum, color):
+        cv = tk.Canvas(parent, height=7, bg=BG2, highlightthickness=0, bd=0)
+        cv.pack(fill="x", pady=(1, 5))
+        cv.update_idletasks()
+        w = max(10, cv.winfo_width())
+        try:
+            ratio = max(0.0, min(1.0, value / max(1, maximum)))
+        except Exception:
+            ratio = 0
+        cv.create_rectangle(0, 0, int(w * ratio), 7, fill=color, outline="")
+
+    # ---------- render
+    def render(self, d, adv):
+        self.clear()
+        o = self.outer
+        p_max = (adv["p"] or {}).get("max") or 1
+        f_max = (adv["fam"] or {}).get("max") or 1
+
+        head = tk.Frame(o, bg=BG)
+        head.pack(fill="x")
+        title_lbl = self.label(head, "⣿ 酒诡助手", self.f_title, ACCENT, BG)
+        title_lbl.pack(side="left")
+        stage_names = {"glass": "选杯", "bottle": "选酒组合", "rule": "改规则", "other": "探索/剧情"}
+        stage_lbl = self.label(head, f"  T{d.get('turn', '?')} · {stage_names.get(adv['stage'], '等待')}",
+                               self.f_small, DIM, BG)
+        stage_lbl.pack(side="left")
+        close_lbl = tk.Label(head, text="✕", font=self.f_small, fg=DIM, bg=BG, cursor="hand2")
+        close_lbl.pack(side="right", padx=(6, 0))
+        close_lbl.bind("<Button-1>", lambda e: self.root.destroy())
+        if d.get("coins") is not None:
+            self.label(head, f"金币 {d.get('coins')}", self.f_small, WARN, BG).pack(side="right")
+        for wdg in (head, title_lbl, stage_lbl):
+            wdg.bind("<ButtonPress-1>", self.drag_start)
+            wdg.bind("<B1-Motion>", self.drag_move)
+            wdg.bind("<ButtonRelease-1>", self.drag_end)
+
+        # 目标结局（点击切换，右键反向）
+        goal = self.current_goal()
+        grow = tk.Frame(o, bg=BG)
+        grow.pack(fill="x", pady=(2, 0))
+        glab = tk.Label(grow, text=f"目标：{goal['name']}（{goal['type']}结局） ⇄",
+                        font=self.f_small, fg=WARN, bg=BG, anchor="w", cursor="hand2")
+        glab.pack(side="left")
+        glab.bind("<Button-1>", lambda e: self.cycle_goal(1))
+        glab.bind("<Button-3>", lambda e: self.cycle_goal(-1))
+        self.label(grow, "  左键/右键切换", self.f_small, "#6b4d5e", BG).pack(side="left")
+        self.label(o, f"   {goal['hint']}", self.f_small, DIM, BG).pack(fill="x")
+
+        keys = d.get("owned_keys") or []
+        paintings = d.get("seen_paintings") or []
+        achieved = d.get("achieved_endings")
+        if keys or paintings or (isinstance(achieved, list) and achieved):
+            bits = []
+            if keys:
+                bits.append(self.key_summary(keys))
+            if paintings:
+                bits.append(f"画作 {len(paintings)}/3")
+            if isinstance(achieved, list) and achieved:
+                bits.append(f"结局 {len(achieved)}/11")
+            self.label(o, "   " + " · ".join(bits), self.f_small, "#8a6f80", BG).pack(fill="x")
+
+        tk.Frame(o, bg="#3a2233", height=1).pack(fill="x", pady=6)
+
+        if adv["stage"] == "other" and not adv.get("pending_rule"):
+            self.label(o, "当前不在对局中（酒吧探索 / 剧情过场）", self.f_body, DIM, BG).pack(pady=(6, 4))
+            for step in goal.get("steps", [])[:4]:
+                self.label(o, "  · " + step, self.f_small, DIM, BG).pack(fill="x")
+            self.label(o, "点上方目标可切换结局 · F9 隐藏 · Ctrl+F9 鼠标穿透",
+                       self.f_small, "#6b4d5e", BG).pack(fill="x", pady=(10, 0))
+            return
+
+        # 双方醉意
+        for title, st, color in (("你", adv["p"], GOOD), ("恶魔", adv["fam"], ACCENT)):
+            row = tk.Frame(o, bg=BG)
+            row.pack(fill="x")
+            self.label(row, title, self.f_body, FG, BG).pack(side="left")
+            alc, mx = st.get("alc", 0), st.get("max", 1)
+            try:
+                ratio = alc / max(1, mx)
+            except Exception:
+                ratio = 0
+            cc = BAD if ratio >= 0.85 else (WARN if ratio >= 0.65 else color)
+            self.label(row, f"{fmt_int(alc)} / {fmt_int(mx)}", self.f_body, cc, BG).pack(side="right")
+            if st.get("tp") is not None:
+                self.label(row, f"  TP {fmt_int(st.get('tp'))}", self.f_small, DIM, BG).pack(side="left")
+            self.bar(o, alc, mx, cc)
+
+        # 摘要
+        if adv.get("summary"):
+            box = tk.Frame(o, bg=BG2, padx=8, pady=6)
+            box.pack(fill="x", pady=(2, 6))
+            self.label(box, adv["summary"], self.f_body, FG, BG2).pack(fill="x")
+
+        # 酒杯
+        if adv["glasses"]:
+            self.label(o, "酒杯（真实度数 / 喝下结果）", self.f_small, DIM, BG).pack(fill="x", pady=(2, 2))
+            for e in adv["glasses"]:
+                bgc = BG2 if e["best"] else BG
+                row = tk.Frame(o, bg=bgc, padx=6, pady=3)
+                row.pack(fill="x", pady=1)
+                tag = "★" if e["best"] else " "
+                self.label(row, f"{tag}{e.get('pos', '')} {e['g'].get('name') or '?'}",
+                           self.f_body, FG, bgc).pack(side="left")
+                self.label(row, f"{e['a']:+d}", self.f_big, ACCENT if e["best"] else DIM, bgc).pack(side="left", padx=5)
+                if e["bust"]:
+                    self.label(row, f"→ {e['after']}/{fmt_int(p_max)} 爆醉", self.f_small, BAD, bgc).pack(side="right")
+                else:
+                    extra = " 逼爆恶魔" if e.get("fam_forced_bust") else f" 余{e['margin']}"
+                    self.label(row, f"→ {e['after']}/{fmt_int(p_max)}{extra}", self.f_small,
+                               GOOD if e["margin"] > 3 else WARN, bgc).pack(side="right")
+                famtxt = f"    恶魔若喝 → {e['fam_after']}/{fmt_int(f_max)}"
+                if e["fam_bust"]:
+                    famtxt += f"  超醉 +{max(0, e['fam_over'])}"
+                self.label(o, famtxt, self.f_small, DIM, bgc).pack(fill="x")
+
+            foc = [e for e in adv["glasses"] if e["g"].get("focus")]
+            if foc:
+                e = foc[0]
+                self.label(o, f"鼠标所指：{e.get('pos', '')} {e['g'].get('name')} {e['a']:+d} → "
+                              f"{e['after']}/{fmt_int(p_max)}{'（爆醉！）' if e['bust'] else ''}",
+                           self.f_body, WARN, BG).pack(fill="x", pady=(3, 0))
+
+        # 酒瓶
+        if adv["bottles"]:
+            combo = adv.get("combo") or {}
+            self.label(o, f"本轮酒组  基础{combo.get('total')} + 特殊{combo.get('special')}"
+                          f" ×{combo.get('mult')} = 奖励 +{combo.get('bonus')} 金币",
+                       self.f_small, DIM, BG).pack(fill="x", pady=(4, 2))
+            for i, b in enumerate(adv["bottles"]):
+                self.label(o, f"  {i + 1}. {b['name']}  {b['a']:+d}{'  ★特殊' if b['sp'] else ''}",
+                           self.f_body, FG, BG).pack(fill="x")
+
+        # 手牌
+        if adv["cards"]:
+            dd = adv.get("discard")
+            header = "手牌建议"
+            if dd:
+                header = (f"手牌 {dd['hand_size']} 张（基础上限 {dd['limit']}）" if dd.get("base_limit")
+                          else f"手牌 {dd['hand_size']} 张 / 上限 {dd['limit']}")
+            self.label(o, header, self.f_small, DIM, BG).pack(fill="x", pady=(6, 2))
+            if dd:
+                if dd["active"] and dd["required"] > 0:
+                    self.label(o, f"⚠ 需要弃 {dd['required']} 张（已选 {dd['selected']}），优先弃：",
+                               self.f_body, WARN, BG).pack(fill="x")
+                else:
+                    self.label(o, "⚠ 手牌超上限：出现弃牌提示时优先弃：", self.f_body, WARN, BG).pack(fill="x")
+                if dd["priority"]:
+                    self.label(o, "   " + " → ".join(dd["priority"]), self.f_body, BAD, BG).pack(fill="x")
+            for c in adv["cards"]:
+                usable = c["usable"]
+                bgc = BG2 if usable else BG
+                row = tk.Frame(o, bg=bgc, padx=6, pady=3)
+                row.pack(fill="x", pady=1)
+                self.label(row, ("● " if usable else "○ ") + c["name"], self.f_body,
+                           GOOD if usable else DIM, bgc).pack(side="left")
+                mark = c.get("discard_mark")
+                if mark:
+                    mc = BAD if mark == "弃" else (WARN if mark == "可弃" else DIM)
+                    self.label(row, mark, self.f_small, mc, bgc).pack(side="right", padx=(4, 0))
+                self.label(row, f"需{c['req']}", self.f_small, DIM, bgc).pack(side="right")
+                if c["hint"]:
+                    self.label(o, f"   {c['hint']}", self.f_small, WARN if usable else DIM, BG).pack(fill="x")
+
+        self.label(o, "拖动标题可移动 · F9 隐藏 · Ctrl+F9 鼠标穿透", self.f_small, "#6b4d5e", BG).pack(fill="x", pady=(6, 0))
+
+    # ---------- loop
+    def hotkeys(self):
+        f9 = key_down(0x78)
+        if f9 and not self.prev_f9:
+            if key_down(0x11):
+                self.clickthrough = not self.clickthrough
+                self.apply_clickthrough()
+            else:
+                self.visible = not self.visible
+                if self.visible:
+                    self.root.deiconify()
+                else:
+                    self.root.withdraw()
+        self.prev_f9 = f9
+
+    def tick(self):
+        self.hotkeys()
+        if self.drag is None:
+            try:
+                self.place()
+            except Exception:
+                pass
+
+            if self.visible:
+                d = load_state()
+                if d and d.get("ok"):
+                    try:
+                        adv = build_advice(d, self.current_goal())
+                    except Exception as exc:
+                        adv = None
+                        print("advice error:", exc)
+                    if adv:
+                        # 只用“会影响画面”的字段做签名；去掉时间戳等易变字段，避免无意义重绘
+                        sig = self.display_sig(d, adv, self.goal_key)
+                        if sig != self.last_sig:
+                            self.last_sig = sig
+                            self.render(d, adv)
+                            self.place()
+                elif self.last_sig != "waiting":
+                    self.last_sig = "waiting"
+                    self.clear()
+                    wait_title = self.label(self.outer, "⣿ 酒诡助手", self.f_title, ACCENT, BG)
+                    wait_title.pack(anchor="w")
+                    wait_title.bind("<ButtonPress-1>", self.drag_start)
+                    wait_title.bind("<B1-Motion>", self.drag_move)
+                    wait_title.bind("<ButtonRelease-1>", self.drag_end)
+                    self.label(self.outer, "等待游戏数据…\n请确认 UE4SS 插件已加载并进入游戏",
+                               self.f_body, DIM, BG).pack(pady=18)
+                    self.label(self.outer, "拖动标题可移动 · F9 隐藏 · Ctrl+F9 鼠标穿透",
+                               self.f_small, "#6b4d5e", BG).pack(fill="x", pady=(12, 0))
+                    self.place()
+        self.root.after(200, self.tick)
+
+    @staticmethod
+    def display_sig(d, adv, goal_key=""):
+        """稳定的渲染签名：不含 t / 浮点噪声，只在真正影响显示时变化"""
+        p = adv["p"] or {}
+        fam = adv["fam"] or {}
+        glasses = [(g["g"].get("name"), g.get("a"), g.get("pos"), bool(g.get("bust")),
+                    bool(g.get("best")), bool(g["g"].get("focus")), bool(g["g"].get("open")))
+                   for g in adv["glasses"]]
+        bottles = [(b.get("name"), b.get("a"), bool(b.get("sp"))) for b in adv["bottles"]]
+        cards = [(c.get("name"), c.get("req"), bool(c.get("usable")), c.get("hint"), c.get("discard_mark"))
+                 for c in adv["cards"]]
+        rule = adv.get("pending_rule")
+        combo = adv.get("combo")
+        return repr((
+            goal_key,
+            adv["stage"], d.get("turn"), d.get("coins"), d.get("round"),
+            p.get("alc"), p.get("max"), p.get("tp"), p.get("bust"),
+            fam.get("alc"), fam.get("max"), fam.get("tp"),
+            glasses, bottles, cards, adv.get("summary"),
+            (rule or {}).get("name") if rule else None,
+            combo.get("bonus") if combo else None,
+            combo.get("special") if combo else None,
+            adv.get("discard"),
+        ))
+
+
+if __name__ == "__main__":
+    Overlay().root.mainloop()
