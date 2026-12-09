@@ -118,6 +118,127 @@ ENDINGS = [
      "steps": ["先达成失乐园", "标题画面进入「地狱的99番胜负」", "通关该模式"]},
 ]
 
+# 梵诡（规则）目录：base = 普通胜利路线下的严重程度（越高越该刷新）
+RULES = [
+    {"keys": ["双倍", "double"], "name": "双倍", "desc": "酒精度×2、硬币×2；她的规则来得更快",
+     "base": 85, "tags": ["abv_up", "coin_up"]},
+    {"keys": ["三倍", "triple"], "name": "三倍", "desc": "酒精度×3、硬币×3；她下回合就改规则",
+     "base": 95, "tags": ["abv_up", "coin_up"]},
+    {"keys": ["水", "water chaser", "chaser"], "name": "清水追饮", "desc": "酒单里加入水（-3），更安全",
+     "base": 10, "tags": ["water"]},
+    {"keys": ["地狱烈酒", "hellspirytus"], "name": "地狱烈酒", "desc": "酒单里加入 9 度的地狱烈酒",
+     "base": 75, "tags": ["abv_up", "high_only"]},
+    {"keys": ["阿斯塔", "astaquila"], "name": "阿斯塔基拉", "desc": "梵的醉意减半，并加入等量度数的阿斯塔基拉",
+     "base": 65, "tags": ["fam_down"]},
+    {"keys": ["混沌", "chaos"], "name": "混沌诡计", "desc": "手牌全部随机替换（不含恶魔之肝/烂醉）",
+     "base": 60, "tags": ["cards"]},
+    {"keys": ["骤死", "猝死", "sudden death", "sudden"], "name": "骤死", "desc": "只提供 5 度以上的酒",
+     "base": 75, "tags": ["abv_up", "high_only"]},
+    {"keys": ["脑雾", "brain fog", "brain"], "name": "脑雾", "desc": "所有卡牌所需醉意 +20",
+     "base": 80, "tags": ["cards"]},
+    {"keys": ["天启", "末日", "armageddon"], "name": "末日", "desc": "只提供水（-3）和地狱烈酒（9）",
+     "base": 85, "tags": ["abv_up", "high_only"]},
+    {"keys": ["限制", "limit"], "name": "限制", "desc": "本回合只能使用随机一种卡牌",
+     "base": 80, "tags": ["cards", "limit"]},
+    {"keys": ["敕令", "decree", "法令"], "name": "恶魔敕令", "desc": "梵喝酒反而降低她的醉意",
+     "base": 95, "tags": ["fam_down"]},
+    {"keys": ["最后", "last call", "lastcall"], "name": "最后通牒", "desc": "梵只能被超醉击败，小胜会被重置到上限-6",
+     "base": 70, "tags": ["lastcall"]},
+    {"keys": ["宿醉", "hangover"], "name": "宿醉", "desc": "随机一张手牌变成坏酒（Bad Buzz）",
+     "base": 55, "tags": ["cards"]},
+]
+
+
+def match_rule(name):
+    low = str(name or "").lower()
+    for r in RULES:
+        for k in r["keys"]:
+            if k.lower() in low:
+                return r
+    return None
+
+
+def rule_severity(rule, mode):
+    """把规则严重程度按目标路线换算成 0(好)~100(坏)"""
+    base = rule["base"] if rule else 50
+    tags = set(rule["tags"]) if rule else set()
+    if mode in ("lose_overkill", "lose_final"):
+        if "abv_up" in tags:
+            base = 15
+        elif "water" in tags:
+            base = 85
+        elif "fam_down" in tags:
+            base = 70
+        else:
+            base = max(25, base - 20)
+    elif mode == "overkill":
+        if "fam_down" in tags:
+            base = 100
+        elif "lastcall" in tags:
+            base = 20
+        elif "abv_up" in tags:
+            base = 45
+        elif "water" in tags:
+            base = 40
+        elif "cards" in tags:
+            base = min(base, 60)
+    elif mode in ("cooloff3", "pukey_finish"):
+        if "cards" in tags:
+            base = max(base, 92 if "limit" in tags else 85)
+    return max(0, min(100, base))
+
+
+def evaluate_rule(d, goal, mode):
+    ro = d.get("rule_offer") or {}
+    name = ro.get("name") or "?"
+    rule = match_rule(name)
+    sev = rule_severity(rule, mode)
+    # 手牌相关规则：手牌越好，被洗/被限制越亏
+    if rule and "cards" in rule["tags"]:
+        cards = d.get("cards") or []
+        vals = [CARD_KEEP_VALUE.get(c.get("id"), 30) for c in cards]
+        if vals:
+            avg = sum(vals) / len(vals)
+            if avg >= 65:
+                sev += 10
+            elif avg <= 35:
+                sev -= 10
+            sev = max(0, min(100, sev))
+    cost = int(d.get("rule_cost") or 0)
+    coins = int(d.get("coins") or 0)
+    affordable = cost > 0 and coins >= cost
+    left = coins - cost if cost > 0 else coins
+    if cost <= 0:
+        rec, stars = "查看", 0
+    elif not affordable:
+        rec, stars = "只能接受（金币不足）", 0
+    elif sev >= 85:
+        rec, stars = "强烈建议刷新", 5
+    elif sev >= 70:
+        rec, stars = "建议刷新", 4
+    elif sev >= 55:
+        rec, stars = "倾向刷新", 3
+    elif sev >= 40:
+        rec, stars = "可接受（刷新收益一般）", 2
+    else:
+        rec, stars = "建议接受", 1
+    # 金币压力：刷完剩太少时降一档
+    if stars > 1 and left < 150:
+        stars -= 1
+        rec += "（金币紧张）"
+    desc = rule["desc"] if rule else "规则未收录，请以游戏内说明为准"
+    return {
+        "name": name,
+        "desc": desc,
+        "severity": sev,
+        "cost": cost,
+        "coins": coins,
+        "affordable": affordable,
+        "rec": rec,
+        "stars": max(0, stars),
+        "line": f"梵诡：{name} —— {desc}；更改花费 {cost}（金币 {coins}，剩 {left}）→ {rec}",
+    }
+
 # ------------------------------------------------------------------ Win32
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 dwmapi = ctypes.WinDLL("dwmapi")
@@ -273,7 +394,7 @@ def build_advice(d, goal=None):
     pending_rule = d.get("pending_rule")
     mode = (goal or {}).get("mode", "normal")
 
-    if pending_rule:
+    if pending_rule or d.get("rule_offer"):
         stage = "rule"
     elif glasses:
         stage = "glass"
@@ -374,6 +495,11 @@ def build_advice(d, goal=None):
         name = pending_rule.get("name") or "?"
         desc = FAMRULE_INFO.get(name, "规则效果见游戏内说明")
         out["summary"] = f"恶魔提出改规则：{name}（{desc}）。左侧「更改」花金币重摇，右侧「接受」直接生效"
+
+    if d.get("rule_offer"):
+        ev = evaluate_rule(d, goal, mode)
+        out["rule_eval"] = ev
+        out["summary"] = ev["line"]
 
     # ---- 酒瓶组合
     if bottles and stage == "bottle":
@@ -775,6 +901,19 @@ class Overlay:
             box.pack(fill="x", pady=(2, 6))
             self.label(box, adv["summary"], self.f_body, FG, BG2).pack(fill="x")
 
+        # 梵诡评估
+        if adv.get("rule_eval"):
+            ev = adv["rule_eval"]
+            box = tk.Frame(o, bg=BG2, padx=8, pady=6)
+            box.pack(fill="x", pady=(0, 6))
+            self.label(box, f"梵诡：{ev['name']}", self.f_body, ACCENT, BG2).pack(fill="x")
+            self.label(box, ev["desc"], self.f_small, FG, BG2).pack(fill="x")
+            stars = "★" * ev["stars"] + "☆" * (5 - ev["stars"])
+            self.label(box, f"{ev['rec']}   {stars}", self.f_body,
+                       WARN if ev["stars"] >= 3 else DIM, BG2).pack(fill="x")
+            self.label(box, f"严重度 {ev['severity']}/100 · 更改花费 {ev['cost']} · 金币 {ev['coins']}",
+                       self.f_small, DIM, BG2).pack(fill="x")
+
         # 酒杯
         if adv["glasses"]:
             self.label(o, "酒杯（真实度数 / 喝下结果）", self.f_small, DIM, BG).pack(fill="x", pady=(2, 2))
@@ -923,6 +1062,10 @@ class Overlay:
             combo.get("bonus") if combo else None,
             combo.get("special") if combo else None,
             adv.get("discard"),
+            (d.get("rule_offer") or {}).get("name"),
+            d.get("rule_cost"),
+            (adv.get("rule_eval") or {}).get("stars"),
+            (adv.get("rule_eval") or {}).get("severity"),
         ))
 
 

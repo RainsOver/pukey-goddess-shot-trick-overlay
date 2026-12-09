@@ -369,6 +369,29 @@ local function build_state()
         end
     end
 
+    -- 梵诡（规则）选择界面：BeforeStart 手牌界面 widget 上的 CurrentFamRule
+    if hws then
+        for _, w in ipairs(hws) do
+            if valid(w) then
+                local r = get(w, "CurrentFamRule")
+                if valid(r) then
+                    local rname = ftext(r, "ItemName")
+                    if rname ~= nil and rname ~= "" then
+                        s.rule_offer = { name = rname, id = get(r, "SkillItemID") }
+                        break
+                    end
+                end
+            end
+        end
+    end
+    if s.rule_offer ~= nil then
+        local cost = safe(function() return sub:GetFamRuleChangeCost() end)
+        if type(cost) == "number" and cost > 0 then
+            s.rule_cost = cost
+            s.stage = "rule"
+        end
+    end
+
     s.rule = collect_rule(get(sub, "MainGameRule"))
     return s
 end
@@ -403,6 +426,13 @@ local function state_json(s)
     end
     if s.discard_mode then
         table.insert(parts, ',"discard_mode":true')
+    end
+    if s.rule_offer ~= nil then
+        table.insert(parts, ',"rule_offer":{"name":' .. jesc(s.rule_offer.name) ..
+            ',"id":' .. jnum(s.rule_offer.id) .. '}')
+    end
+    if s.rule_cost ~= nil then
+        table.insert(parts, ',"rule_cost":' .. jnum(s.rule_cost))
     end
     if s.achieved_endings ~= nil then
         table.insert(parts, ',"achieved_endings":' .. jint_array(s.achieved_endings))
