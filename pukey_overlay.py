@@ -149,6 +149,18 @@ RULES = [
 ]
 
 
+def valid_rule_name(name):
+    """过滤掉 UE4SS 在拿不到真实规则时返回的 TrivialObject / UObject 字符串"""
+    s = str(name or "").strip()
+    if not s or len(s) > 40:
+        return False
+    if s.startswith(("TrivialObject", "UObject", "Object:", "ScriptStruct")):
+        return False
+    if "000000" in s or s.count("0") > 12:
+        return False
+    return True
+
+
 def match_rule(name):
     low = str(name or "").lower()
     for r in RULES:
@@ -188,8 +200,8 @@ def rule_severity(rule, mode):
     return max(0, min(100, base))
 
 
-def evaluate_rule(d, goal, mode):
-    ro = d.get("rule_offer") or {}
+def evaluate_rule(d, goal, mode, offer=None):
+    ro = offer or d.get("rule_offer") or {}
     name = ro.get("name") or "?"
     rule = match_rule(name)
     sev = rule_severity(rule, mode)
@@ -392,9 +404,12 @@ def build_advice(d, goal=None):
     bottles = d.get("bottles") or []
     cards = d.get("cards") or []
     pending_rule = d.get("pending_rule")
+    rule_offer = d.get("rule_offer")
+    if not valid_rule_name((rule_offer or {}).get("name")):
+        rule_offer = None
     mode = (goal or {}).get("mode", "normal")
 
-    if pending_rule or d.get("rule_offer"):
+    if pending_rule or rule_offer:
         stage = "rule"
     elif glasses:
         stage = "glass"
@@ -496,8 +511,8 @@ def build_advice(d, goal=None):
         desc = FAMRULE_INFO.get(name, "规则效果见游戏内说明")
         out["summary"] = f"恶魔提出改规则：{name}（{desc}）。左侧「更改」花金币重摇，右侧「接受」直接生效"
 
-    if d.get("rule_offer"):
-        ev = evaluate_rule(d, goal, mode)
+    if rule_offer:
+        ev = evaluate_rule(d, goal, mode, rule_offer)
         out["rule_eval"] = ev
         out["summary"] = ev["line"]
 
@@ -1062,8 +1077,8 @@ class Overlay:
             combo.get("bonus") if combo else None,
             combo.get("special") if combo else None,
             adv.get("discard"),
-            (d.get("rule_offer") or {}).get("name"),
-            d.get("rule_cost"),
+            (adv.get("rule_eval") or {}).get("name"),
+            d.get("rule_cost") if adv.get("rule_eval") else None,
             (adv.get("rule_eval") or {}).get("stars"),
             (adv.get("rule_eval") or {}).get("severity"),
         ))

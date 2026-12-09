@@ -371,12 +371,28 @@ local function build_state()
 
     -- 梵诡（规则）选择界面：BeforeStart 手牌界面 widget 上的 CurrentFamRule
     if hws then
+        local gauge = get(sub, "FamRuleGauge") or 0
+        local gauge_max = 3
+        local rule_asset = get(sub, "MainGameRule")
+        if valid(rule_asset) then
+            gauge_max = get(rule_asset, "FamRuleGaugeMax") or 3
+        end
         for _, w in ipairs(hws) do
             if valid(w) then
                 local r = get(w, "CurrentFamRule")
                 if valid(r) then
-                    local rname = ftext(r, "ItemName")
-                    if rname ~= nil and rname ~= "" then
+                    local cname = ""
+                    local cls = safe(function() return r:GetClass() end)
+                    if cls then
+                        cname = safe(function() return cls:GetFName():ToString() end) or ""
+                    end
+                    local rname = nil
+                    if cname:find("FamSkill") then
+                        rname = ftext(r, "ItemName")
+                    end
+                    if type(rname) == "string" and rname ~= ""
+                        and not rname:find("TrivialObject") and not rname:find("000000")
+                        and gauge >= gauge_max then
                         s.rule_offer = { name = rname, id = get(r, "SkillItemID") }
                         break
                     end
