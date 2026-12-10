@@ -64,10 +64,12 @@
 1. **先关闭游戏**，双击 `PukeySetup.exe`；
 2. 程序会自动找到 Steam 里的游戏目录（找不到就点「浏览」，选到
    `...\PUKEY_GODDESS_SHOT_TRICK\PUKEY_GODDESS_SHOT_TRICK\Binaries\Win64`）；
+   **浮窗安装位置**默认是游戏目录下的 `PukeyOverlay` 文件夹，也可以点「浏览」换成任意目录
+   （例如 `D:\Tools\PukeyOverlay`，不想放游戏目录或 AppData 的话）；
 3. 点「开始安装」——它会：
    - 把 UE4SS（`dwmapi.dll` + `ue4ss`）放进游戏目录
    - 安装并启用 PukeyBridge 插件（`ue4ss\Mods\PukeyBridge`）
-   - 把浮窗装到 `%LOCALAPPDATA%\PukeyOverlay\PukeyOverlay.exe`
+   - 把浮窗装到你选的目录（默认 `游戏目录\PukeyOverlay\`）
    - 在桌面创建 **PukeyOverlay** 快捷方式（图标就是游戏图标）
 4. 以后每次：**从 Steam 正常启动游戏 → 双击桌面的 PukeyOverlay** 就行。
 

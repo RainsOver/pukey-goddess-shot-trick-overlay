@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""PukeyOverlay 一键安装程序：安装 UE4SS + PukeyBridge，并把浮窗放到桌面。"""
+"""PukeyOverlay 一键安装程序：安装 UE4SS + PukeyBridge，并把浮窗装到指定目录。"""
 import os
 import re
 import shutil
@@ -8,11 +8,12 @@ import sys
 import winreg
 
 import tkinter as tk
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, messagebox
 
 APP_TITLE = "酒诡助手 安装程序"
 GAME_EXE = "PUKEY_GODDESS_SHOT_TRICK-Win64-Shipping.exe"
 GAME_SUB = os.path.join("PUKEY_GODDESS_SHOT_TRICK", "PUKEY_GODDESS_SHOT_TRICK", "Binaries", "Win64")
+APP_FOLDER = "PukeyOverlay"
 
 BG = "#1e1a22"
 BG2 = "#2a2430"
@@ -66,7 +67,6 @@ def detect_game_win():
         cand = os.path.join(lib, "steamapps", "common", GAME_SUB)
         if os.path.exists(os.path.join(cand, GAME_EXE)):
             return cand
-    # 常见默认位置兜底
     for p in (
         r"C:\Program Files (x86)\Steam",
         r"D:\Steam",
@@ -74,10 +74,29 @@ def detect_game_win():
         r"E:\Steam",
         r"E:\SteamLibrary",
     ):
-        cand = os.path.join(p, "steamapps", "common", GAME_SUB)
+        cand = os.path.join(os.path.join(p, "steamapps", "common", GAME_SUB))
         if os.path.exists(os.path.join(cand, GAME_EXE)):
             return cand
     return ""
+
+
+def default_app_dir(game_win):
+    game_win = (game_win or "").strip().strip('"')
+    if not game_win:
+        return ""
+    return os.path.join(os.path.normpath(game_win), APP_FOLDER)
+
+
+def is_writable(path):
+    try:
+        os.makedirs(path, exist_ok=True)
+        probe = os.path.join(path, ".pukey_write_test")
+        with open(probe, "w", encoding="utf-8") as f:
+            f.write("x")
+        os.remove(probe)
+        return True
+    except Exception:
+        return False
 
 
 def make_shortcut(target, workdir, icon=None):
@@ -94,8 +113,8 @@ def make_shortcut(target, workdir, icon=None):
     return lnk
 
 
-def install(game_win, make_lnk=True, launch=True, log=print):
-    game_win = os.path.normpath(game_win)
+def install(game_win, app_dir=None, make_lnk=True, launch=True, log=print):
+    game_win = os.path.normpath((game_win or "").strip().strip('"'))
     if not os.path.exists(os.path.join(game_win, GAME_EXE)):
         raise RuntimeError("这个目录里没有找到游戏主程序：\n" + os.path.join(game_win, GAME_EXE))
     try:
@@ -106,6 +125,9 @@ def install(game_win, make_lnk=True, launch=True, log=print):
             raise RuntimeError("游戏正在运行，请先关闭游戏再安装。")
     except FileNotFoundError:
         pass
+
+    app_dir = (app_dir or "").strip().strip('"') or default_app_dir(game_win)
+    app_dir = os.path.normpath(app_dir)
 
     payload = res_path("payload")
     src_game = os.path.join(payload, "game")
@@ -138,12 +160,13 @@ def install(game_win, make_lnk=True, launch=True, log=print):
         f.write("Keybinds : 1\n")
         f.write("PukeyBridge : 1\n")
 
-    # 3. 浮窗放到 LOCALAPPDATA
-    log("安装浮窗程序…")
-    app_dir = os.path.join(os.environ["LOCALAPPDATA"], "PukeyOverlay")
+    # 3. 浮窗放到用户选定目录
+    log("安装浮窗程序到：" + app_dir)
     os.makedirs(app_dir, exist_ok=True)
     app_exe = os.path.join(app_dir, "PukeyOverlay.exe")
     shutil.copy2(os.path.join(payload, "PukeyOverlay.exe"), app_exe)
+    if not is_writable(app_dir):
+        log("⚠ 这个目录不可写：浮窗能运行，但拖动位置等设置无法保存，建议换到文档/桌面下。")
 
     # 4. 桌面快捷方式
     lnk = ""
@@ -165,28 +188,44 @@ class Setup(tk.Tk):
         super().__init__()
         self.title(APP_TITLE)
         self.configure(bg=BG)
-        self.geometry("560x400")
+        self.geometry("580x470")
         self.resizable(False, False)
         try:
             self.iconbitmap(res_path("pukey.ico"))
         except Exception:
             pass
 
-        tk.Label(self, text="酒诡助手 PukeyOverlay", bg=BG, fg=FG, font=FONT_B).pack(anchor="w", padx=18, pady=(16, 2))
-        tk.Label(self, text="一键安装 UE4SS + PukeyBridge，并把浮窗和桌面快捷方式准备好。",
+        tk.Label(self, text="酒诡助手 PukeyOverlay", bg=BG, fg=FG, font=FONT_B).pack(anchor="w", padx=18, pady=(14, 2))
+        tk.Label(self, text="一键安装 UE4SS + PukeyBridge；浮窗放哪里由你决定。",
                  bg=BG, fg=DIM, font=FONT_S).pack(anchor="w", padx=18)
 
-        path_box = tk.Frame(self, bg=BG2, padx=10, pady=8)
-        path_box.pack(fill="x", padx=18, pady=12)
-        tk.Label(path_box, text="游戏目录（Binaries\\Win64）", bg=BG2, fg=DIM, font=FONT_S).pack(anchor="w")
-        row = tk.Frame(path_box, bg=BG2)
-        row.pack(fill="x", pady=(4, 0))
+        # 游戏目录
+        box1 = tk.Frame(self, bg=BG2, padx=10, pady=6)
+        box1.pack(fill="x", padx=18, pady=(10, 4))
+        tk.Label(box1, text="游戏目录（Binaries\\Win64）", bg=BG2, fg=DIM, font=FONT_S).pack(anchor="w")
+        row1 = tk.Frame(box1, bg=BG2)
+        row1.pack(fill="x", pady=(3, 0))
         self.var_path = tk.StringVar(value=detect_game_win())
-        self.entry = tk.Entry(row, textvariable=self.var_path, bg="#3a3340", fg=FG, insertbackground=FG,
-                              relief="flat", font=FONT_S)
-        self.entry.pack(side="left", fill="x", expand=True, ipady=4)
-        tk.Button(row, text="浏览", command=self.browse, bg="#4a4152", fg=FG, relief="flat",
+        tk.Entry(row1, textvariable=self.var_path, bg="#3a3340", fg=FG, insertbackground=FG,
+                 relief="flat", font=FONT_S).pack(side="left", fill="x", expand=True, ipady=4)
+        tk.Button(row1, text="浏览", command=self.browse_game, bg="#4a4152", fg=FG, relief="flat",
                   font=FONT_S, padx=10).pack(side="left", padx=(6, 0))
+
+        # 浮窗目录
+        box2 = tk.Frame(self, bg=BG2, padx=10, pady=6)
+        box2.pack(fill="x", padx=18, pady=(4, 4))
+        tk.Label(box2, text="浮窗安装位置（默认：游戏目录下的 PukeyOverlay 文件夹）",
+                 bg=BG2, fg=DIM, font=FONT_S).pack(anchor="w")
+        row2 = tk.Frame(box2, bg=BG2)
+        row2.pack(fill="x", pady=(3, 0))
+        self.var_app = tk.StringVar(value=default_app_dir(self.var_path.get()))
+        self.app_entry = tk.Entry(row2, textvariable=self.var_app, bg="#3a3340", fg=FG,
+                                  insertbackground=FG, relief="flat", font=FONT_S)
+        self.app_entry.pack(side="left", fill="x", expand=True, ipady=4)
+        self.app_entry.bind("<KeyRelease>", self._mark_app_edited)
+        tk.Button(row2, text="浏览", command=self.browse_app, bg="#4a4152", fg=FG, relief="flat",
+                  font=FONT_S, padx=10).pack(side="left", padx=(6, 0))
+        self.var_path.trace_add("write", self._on_game_changed)
 
         opts = tk.Frame(self, bg=BG)
         opts.pack(fill="x", padx=18)
@@ -198,18 +237,19 @@ class Setup(tk.Tk):
                        selectcolor=BG2, activebackground=BG, activeforeground=FG, font=FONT_S).pack(side="left", padx=(16, 0))
 
         btns = tk.Frame(self, bg=BG)
-        btns.pack(fill="x", padx=18, pady=10)
+        btns.pack(fill="x", padx=18, pady=8)
         self.btn = tk.Button(btns, text="开始安装", command=self.do_install, bg=ACCENT, fg="white",
                              relief="flat", font=("Microsoft YaHei UI", 10, "bold"), padx=18, pady=6)
         self.btn.pack(side="left")
         tk.Button(btns, text="退出", command=self.destroy, bg="#4a4152", fg=FG, relief="flat",
                   font=FONT_S, padx=14, pady=6).pack(side="left", padx=(8, 0))
 
-        self.log = tk.Text(self, height=8, bg="#241f29", fg=DIM, relief="flat", font=("Consolas", 9),
+        self.log = tk.Text(self, height=7, bg="#241f29", fg=DIM, relief="flat", font=("Consolas", 9),
                            insertbackground=FG, state="disabled")
-        self.log.pack(fill="both", expand=True, padx=18, pady=(0, 14))
+        self.log.pack(fill="both", expand=True, padx=18, pady=(0, 12))
 
-        self.write("提示：安装时请先关闭游戏；安装完成后从 Steam 正常启动游戏，再点桌面的 PukeyOverlay 即可。")
+        self._app_edited = False
+        self.write("提示：安装时请先关闭游戏；装好后从 Steam 正常启动游戏，再点桌面 PukeyOverlay 快捷方式。")
 
     def write(self, msg):
         self.log.configure(state="normal")
@@ -218,19 +258,33 @@ class Setup(tk.Tk):
         self.log.configure(state="disabled")
         self.update_idletasks()
 
-    def browse(self):
+    def _mark_app_edited(self, _event=None):
+        self._app_edited = True
+
+    def _on_game_changed(self, *_args):
+        if not self._app_edited:
+            self.var_app.set(default_app_dir(self.var_path.get()))
+
+    def browse_game(self):
         p = filedialog.askdirectory(title="选择游戏 Binaries\\Win64 目录")
         if p:
             self.var_path.set(os.path.normpath(p))
+
+    def browse_app(self):
+        p = filedialog.askdirectory(title="选择浮窗安装目录")
+        if p:
+            self.var_app.set(os.path.normpath(p))
+            self._app_edited = True
 
     def do_install(self):
         path = self.var_path.get().strip().strip('"')
         if not path:
             messagebox.showwarning(APP_TITLE, "请先选择游戏目录。")
             return
+        app = self.var_app.get().strip().strip('"')
         self.btn.configure(state="disabled")
         try:
-            app_exe, lnk = install(path, bool(self.var_lnk.get()), bool(self.var_launch.get()), self.write)
+            app_exe, lnk = install(path, app, bool(self.var_lnk.get()), bool(self.var_launch.get()), self.write)
             msg = "安装完成！\n\n浮窗位置：\n{}\n".format(app_exe)
             if lnk:
                 msg += "\n桌面快捷方式：\n{}".format(lnk)
