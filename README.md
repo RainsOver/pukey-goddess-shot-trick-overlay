@@ -57,32 +57,40 @@
 
 ---
 
-## 2. 安装
+## 2. 安装（推荐：一键安装）
 
-### 2.1 安装 UE4SS（一次性）
+只需要下载 **`PukeySetup.exe`**（一个文件，已内含 UE4SS v4.0.0、PukeyBridge 和浮窗程序）：
+
+1. **先关闭游戏**，双击 `PukeySetup.exe`；
+2. 程序会自动找到 Steam 里的游戏目录（找不到就点「浏览」，选到
+   `...\PUKEY_GODDESS_SHOT_TRICK\PUKEY_GODDESS_SHOT_TRICK\Binaries\Win64`）；
+3. 点「开始安装」——它会：
+   - 把 UE4SS（`dwmapi.dll` + `ue4ss`）放进游戏目录
+   - 安装并启用 PukeyBridge 插件（`ue4ss\Mods\PukeyBridge`）
+   - 把浮窗装到 `%LOCALAPPDATA%\PukeyOverlay\PukeyOverlay.exe`
+   - 在桌面创建 **PukeyOverlay** 快捷方式（图标就是游戏图标）
+4. 以后每次：**从 Steam 正常启动游戏 → 双击桌面的 PukeyOverlay** 就行。
+
+> 游戏目录在 Program Files 下、提示没有写入权限时，右键 `PukeySetup.exe` →「以管理员身份运行」。
+> 如果 Windows Defender 拦了 exe，选「仍要运行」（未签名自用程序）。
+
+<details>
+<summary>手动安装（进阶 / 不想用安装器）</summary>
 
 1. 下载 UE4SS v4.0.0：
    <https://github.com/UE4SS-RE/RE-UE4SS/releases/download/v4.0.0/UE4SS_v4.0.0.zip>
-2. 解压后，把 `dwmapi.dll` 和 `ue4ss` 文件夹放进：
+   解压后把 `dwmapi.dll` 和 `ue4ss` 文件夹放进
    `...\PUKEY_GODDESS_SHOT_TRICK\PUKEY_GODDESS_SHOT_TRICK\Binaries\Win64\`
+2. 运行 `InstallMod.ps1`（或手动把 `mod_src\PukeyBridge` 复制到 `ue4ss\Mods\`，
+   并在 `ue4ss\Mods\mods.txt` 里加 `PukeyBridge : 1`）
+3. 启动：`StartGameWithOverlay.bat`（游戏+浮窗一起开）或 `StartOverlay.bat`（只开浮窗）
 
-### 2.2 安装 PukeyBridge 插件
+</details>
 
-右键 `InstallMod.ps1` → 使用 PowerShell 运行。
-（等价于把 `mod_src\PukeyBridge` 复制到 `Win64\ue4ss\Mods\`，并在 `ue4ss\Mods\mods.txt` 里加一行 `PukeyBridge : 1`）
+安装器界面：
 
-如果游戏不在默认 Steam 路径：把 `game_path.example.txt` 复制成 `game_path.txt`，
-把里面改成你的游戏 exe 完整路径——`InstallMod.ps1` 和 `StartGameWithOverlay.bat` 都会读它。
+![安装器](screenshots/setup.png)
 
-### 2.3 启动
-
-- 游戏和浮窗一起开：双击 `StartGameWithOverlay.bat`
-- 游戏已开着，只开浮窗：双击 `StartOverlay.bat` 或直接双击 `PukeyOverlay.exe`
-
-浮窗已打包成 `PukeyOverlay.exe`（单文件，自带 Python 运行时，不需要装 Python）。
-仓库不直接提交 10MB 的二进制，请到 **Releases** 下载 `PukeyOverlay.exe`。
-如果 exe 被 Windows Defender 拦了，选择「仍要运行」即可（未签名自用程序）。
-没有 exe 时 `StartOverlay.bat` 会回退到 `pukey_overlay.py`（需要 Python 3 + tkinter）。
 
 ---
 

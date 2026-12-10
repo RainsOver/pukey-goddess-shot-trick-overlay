@@ -13,3 +13,7 @@ __pycache__/
 # 编辑器
 .vscode/
 .idea/
+PukeySetup.exe
+payload/
+ue4ss_tmp/
+*.zip
