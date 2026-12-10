@@ -187,7 +187,7 @@ def rule_severity(rule, mode):
         elif "water" in tags:
             base = 85
         elif "fam_down" in tags:
-            base = 70
+            base = 30
         else:
             base = max(25, base - 20)
     elif mode == "overkill":
