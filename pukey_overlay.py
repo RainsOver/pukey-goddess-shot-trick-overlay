@@ -202,9 +202,8 @@ def rule_severity(rule, mode):
     return max(0, min(100, base))
 
 
-def evaluate_rule(d, goal, mode, offer=None):
-    ro = offer or d.get("rule_offer") or {}
-    name = ro.get("name") or "?"
+def _rule_detail(d, mode, offer):
+    name = offer.get("name") or "?"
     rule = match_rule(name)
     sev = rule_severity(rule, mode)
     # 手牌相关规则：手牌越好，被洗/被限制越亏
@@ -217,7 +216,19 @@ def evaluate_rule(d, goal, mode, offer=None):
                 sev += 10
             elif avg <= 35:
                 sev -= 10
-            sev = max(0, min(100, sev))
+    sev = max(0, min(100, sev))
+    desc = rule["desc"] if rule else "规则未收录，请以游戏内说明为准"
+    return {"name": name, "desc": desc, "severity": sev, "known": rule is not None}
+
+
+def evaluate_rules(d, goal, mode, offers):
+    details = [_rule_detail(d, mode, o) for o in offers]
+    if not details:
+        return None
+    sev = max(x["severity"] for x in details)
+    if len(details) > 1:
+        # 两条规则同时生效，整体再差一档
+        sev = min(100, sev + 10)
     cost = int(d.get("rule_cost") or 0)
     coins = int(d.get("coins") or 0)
     affordable = cost > 0 and coins >= cost
@@ -240,17 +251,19 @@ def evaluate_rule(d, goal, mode, offer=None):
     if stars > 1 and left < 150:
         stars -= 1
         rec += "（金币紧张）"
-    desc = rule["desc"] if rule else "规则未收录，请以游戏内说明为准"
+    names = " + ".join(x["name"] for x in details)
+    line = (f"梵诡：{names} —— " + "；".join(x["desc"] for x in details) +
+            f"；更改花费 {cost}（金币 {coins}，剩 {left}）→ {rec}")
     return {
-        "name": name,
-        "desc": desc,
+        "rules": details,
+        "name": names,
         "severity": sev,
         "cost": cost,
         "coins": coins,
         "affordable": affordable,
         "rec": rec,
         "stars": max(0, stars),
-        "line": f"梵诡：{name} —— {desc}；更改花费 {cost}（金币 {coins}，剩 {left}）→ {rec}",
+        "line": line,
     }
 
 # ------------------------------------------------------------------ Win32
@@ -406,9 +419,17 @@ def build_advice(d, goal=None):
     bottles = d.get("bottles") or []
     cards = d.get("cards") or []
     pending_rule = d.get("pending_rule")
-    rule_offer = d.get("rule_offer")
-    if not valid_rule_name((rule_offer or {}).get("name")):
-        rule_offer = None
+    offers = []
+    raw_offers = d.get("rule_offers")
+    if isinstance(raw_offers, list):
+        for o in raw_offers:
+            if isinstance(o, dict) and valid_rule_name(o.get("name")):
+                offers.append(o)
+    if not offers:
+        single = d.get("rule_offer")
+        if isinstance(single, dict) and valid_rule_name(single.get("name")):
+            offers = [single]
+    rule_offer = offers[0] if offers else None
     mode = (goal or {}).get("mode", "normal")
 
     if pending_rule or rule_offer:
@@ -513,10 +534,11 @@ def build_advice(d, goal=None):
         desc = FAMRULE_INFO.get(name, "规则效果见游戏内说明")
         out["summary"] = f"恶魔提出改规则：{name}（{desc}）。左侧「更改」花金币重摇，右侧「接受」直接生效"
 
-    if rule_offer:
-        ev = evaluate_rule(d, goal, mode, rule_offer)
-        out["rule_eval"] = ev
-        out["summary"] = ev["line"]
+    if offers:
+        ev = evaluate_rules(d, goal, mode, offers)
+        if ev:
+            out["rule_eval"] = ev
+            out["summary"] = ev["line"]
 
     # ---- 酒瓶组合
     if bottles and stage == "bottle":
@@ -918,17 +940,18 @@ class Overlay:
             box.pack(fill="x", pady=(2, 6))
             self.label(box, adv["summary"], self.f_body, FG, BG2).pack(fill="x")
 
-        # 梵诡评估
+        # 梵诡评估（可能 1~2 条）
         if adv.get("rule_eval"):
             ev = adv["rule_eval"]
             box = tk.Frame(o, bg=BG2, padx=8, pady=6)
             box.pack(fill="x", pady=(0, 6))
-            self.label(box, f"梵诡：{ev['name']}", self.f_body, ACCENT, BG2).pack(fill="x")
-            self.label(box, ev["desc"], self.f_small, FG, BG2).pack(fill="x")
+            for r in ev["rules"]:
+                self.label(box, f"梵诡：{r['name']}", self.f_body, ACCENT, BG2).pack(fill="x")
+                self.label(box, r["desc"], self.f_small, FG, BG2).pack(fill="x")
             stars = "★" * ev["stars"] + "☆" * (5 - ev["stars"])
             self.label(box, f"{ev['rec']}   {stars}", self.f_body,
                        WARN if ev["stars"] >= 3 else DIM, BG2).pack(fill="x")
-            self.label(box, f"严重度 {ev['severity']}/100 · 更改花费 {ev['cost']} · 金币 {ev['coins']}",
+            self.label(box, f"综合严重度 {ev['severity']}/100 · 更改花费 {ev['cost']} · 金币 {ev['coins']}",
                        self.f_small, DIM, BG2).pack(fill="x")
 
         # 酒杯
@@ -1079,7 +1102,7 @@ class Overlay:
             combo.get("bonus") if combo else None,
             combo.get("special") if combo else None,
             adv.get("discard"),
-            (adv.get("rule_eval") or {}).get("name"),
+            tuple(r.get("name") for r in (adv.get("rule_eval") or {}).get("rules", [])),
             d.get("rule_cost") if adv.get("rule_eval") else None,
             (adv.get("rule_eval") or {}).get("stars"),
             (adv.get("rule_eval") or {}).get("severity"),

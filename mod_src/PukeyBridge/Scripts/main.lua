@@ -369,7 +369,7 @@ local function build_state()
         end
     end
 
-    -- 梵诡（规则）选择界面
+    -- 梵诡（规则）选择界面（可能同时出现主规则 + 搭档规则）
     local gauge = get(sub, "FamRuleGauge") or 0
     local gauge_max = 3
     local rule_asset = get(sub, "MainGameRule")
@@ -402,40 +402,46 @@ local function build_state()
     local sg = safe(function() return FindAllOf("WB_MainGame_SuggestFamRule_C") end)
     local cwlist = safe(function() return FindAllOf("WB_MainGame_CurrentFamRule_C") end)
     local dbg = {}
+    local offers = {}
 
-    -- 1) 子系统上的规则对象
+    local function add_offer(o)
+        local ro = rule_from_obj(o)
+        if ro == nil then return end
+        for _, x in ipairs(offers) do
+            if x.name == ro.name then return end
+        end
+        table.insert(offers, ro)
+    end
+
+    -- 1) 子系统上的规则对象（主规则 + 搭档规则，两套）
     if gauge >= gauge_max then
-        for _, key in ipairs({"CurrentFamSkill", "LastSuggestedFamSkill", "PendingNextFamSkill", "TrickCancelSkillItem"}) do
+        local keys = {"LastSuggestedFamSkill", "LastSuggestedFamSkillPartner",
+                      "PendingNextFamSkill", "PendingNextFamSkillPartner",
+                      "CurrentFamSkill"}
+        for _, key in ipairs(keys) do
             local o = get(sub, key)
             table.insert(dbg, key .. "=" .. tostring(fullname(o)))
-            if s.rule_offer == nil then
-                local ro = rule_from_obj(o)
-                if ro ~= nil then s.rule_offer = ro end
-            end
+            add_offer(o)
         end
     end
 
     -- 2) 建议规则控件：Skill 或 TextBlock_SkillName
-    if gauge >= gauge_max and s.rule_offer == nil and sg then
+    if gauge >= gauge_max and #offers == 0 and sg then
         for i, w in ipairs(sg) do
             if valid(w) then
                 local sk = get(w, "Skill")
                 table.insert(dbg, string.format("sg[%d].skill=%s", i, tostring(fullname(sk))))
-                local ro = rule_from_obj(sk)
-                if ro == nil then
+                add_offer(sk)
+                if #offers == 0 then
                     local nm = textblock_text(get(w, "TextBlock_SkillName"))
-                    if nm ~= nil then ro = { name = nm, id = nil } end
-                end
-                if ro ~= nil then
-                    s.rule_offer = ro
-                    break
+                    if nm ~= nil then table.insert(offers, { name = nm, id = nil }) end
                 end
             end
         end
     end
 
     -- 3) CurrentFamRule 控件：Current 对象或姓名 TextBlock
-    if gauge >= gauge_max and s.rule_offer == nil and cwlist then
+    if gauge >= gauge_max and #offers == 0 and cwlist then
         for i, w in ipairs(cwlist) do
             if valid(w) then
                 local cur = get(w, "Current")
@@ -443,21 +449,19 @@ local function build_state()
                 local nm2 = textblock_text(get(w, "TextBlock_SkillName2"))
                 table.insert(dbg, string.format("cw[%d].current=%s name=%s name2=%s", i,
                     tostring(fullname(cur)), tostring(nm1), tostring(nm2)))
-                local ro = rule_from_obj(cur)
-                if ro == nil then
-                    local nm = nm1 or nm2
-                    if nm ~= nil then ro = { name = nm, id = nil } end
-                end
-                if ro ~= nil then
-                    s.rule_offer = ro
-                    break
+                add_offer(cur)
+                if #offers == 0 then
+                    if nm1 ~= nil then table.insert(offers, { name = nm1, id = nil }) end
+                    if nm2 ~= nil and nm2 ~= nm1 then table.insert(offers, { name = nm2, id = nil }) end
                 end
             end
         end
     end
 
     local cost = safe(function() return sub:GetFamRuleChangeCost() end)
-    if s.rule_offer ~= nil and type(cost) == "number" and cost > 0 and gauge >= gauge_max then
+    if #offers > 0 and type(cost) == "number" and cost > 0 and gauge >= gauge_max then
+        s.rule_offers = offers
+        s.rule_offer = offers[1]
         s.rule_cost = cost
         s.stage = "rule"
     end
@@ -466,6 +470,10 @@ local function build_state()
     if gauge >= gauge_max then
         table.insert(dbg, "gauge=" .. tostring(gauge) .. "/" .. tostring(gauge_max))
         table.insert(dbg, "cost=" .. tostring(cost))
+        table.insert(dbg, "offers=" .. tostring(#offers))
+        for i, o in ipairs(offers) do
+            table.insert(dbg, string.format("offer[%d]=%s id=%s", i, tostring(o.name), tostring(o.id)))
+        end
         table.insert(dbg, "suggest_widgets=" .. tostring(sg and #sg or 0)
             .. " current_widgets=" .. tostring(cwlist and #cwlist or 0))
         if hws then
@@ -474,11 +482,6 @@ local function build_state()
                     table.insert(dbg, string.format("hw[%d].cur=%s", i, tostring(fullname(get(w, "CurrentFamRule")))))
                 end
             end
-        end
-        if s.rule_offer ~= nil then
-            table.insert(dbg, "OFFER=" .. tostring(s.rule_offer.name))
-        else
-            table.insert(dbg, "OFFER=none")
         end
         local df = io.open(TMP .. [[\pukey_rule_debug.txt]], "w")
         if df then df:write(table.concat(dbg, "\n")) df:close() end
@@ -518,6 +521,13 @@ local function state_json(s)
     end
     if s.discard_mode then
         table.insert(parts, ',"discard_mode":true')
+    end
+    if s.rule_offers ~= nil then
+        local arr = {}
+        for _, o in ipairs(s.rule_offers) do
+            table.insert(arr, '{"name":' .. jesc(o.name) .. ',"id":' .. jnum(o.id) .. '}')
+        end
+        table.insert(parts, ',"rule_offers":[' .. table.concat(arr, ",") .. ']')
     end
     if s.rule_offer ~= nil then
         table.insert(parts, ',"rule_offer":{"name":' .. jesc(s.rule_offer.name) ..
