@@ -404,9 +404,21 @@ local function build_state()
     local dbg = {}
     local offers = {}
 
+    -- 已经生效的规则（接受后 CurrentFamSkills 会包含它们，此时选择界面已结束）
+    local applied = {}
+    local cfs = get(sub, "CurrentFamSkills")
+    if cfs then
+        local n = arr_num(cfs)
+        for i = 1, n do
+            local nm = ftext(cfs[i], "ItemName")
+            if type(nm) == "string" then applied[nm] = true end
+        end
+    end
+
     local function add_offer(o)
         local ro = rule_from_obj(o)
         if ro == nil then return end
+        if applied[ro.name] then return end
         for _, x in ipairs(offers) do
             if x.name == ro.name then return end
         end

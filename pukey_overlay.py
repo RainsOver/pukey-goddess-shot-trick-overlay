@@ -436,6 +436,14 @@ def build_advice(d, goal=None):
         single = d.get("rule_offer")
         if isinstance(single, dict) and valid_rule_name(single.get("name")):
             offers = [single]
+    # 规则已生效（CurrentFamSkills 里已有这些规则）→ 说明「更改规则」界面已经结束
+    if offers:
+        applied_names = set()
+        for f in (d.get("famskills") or []):
+            if isinstance(f, dict) and f.get("name"):
+                applied_names.add(f["name"])
+        if applied_names and all(o.get("name") in applied_names for o in offers):
+            offers = []
     rule_offer = offers[0] if offers else None
     mode = (goal or {}).get("mode", "normal")
 
