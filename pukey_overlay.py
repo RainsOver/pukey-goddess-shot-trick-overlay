@@ -14,6 +14,7 @@ PUKEY GODDESS SHOT TRICK 辅助浮窗（酒诡助手）
 热键：
   F9        显示 / 隐藏浮窗
   Ctrl+F9   切换鼠标穿透（默认穿透，不挡操作）
+  Ctrl+F10  退出浮窗
 """
 
 import ctypes
@@ -287,6 +288,7 @@ GWL_EXSTYLE = -20
 WS_EX_LAYERED = 0x00080000
 WS_EX_TRANSPARENT = 0x00000020
 WS_EX_TOOLWINDOW = 0x00000080
+WS_EX_APPWINDOW = 0x00040000
 WS_EX_NOACTIVATE = 0x08000000
 HWND_TOPMOST = -1
 SWP_NOSIZE = 0x0001
@@ -351,7 +353,8 @@ def monitor_work_area(hwnd):
 
 def set_clickthrough(hwnd, on):
     style = user32.GetWindowLongW(wt.HWND(hwnd), GWL_EXSTYLE)
-    style |= WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE
+    style |= WS_EX_LAYERED | WS_EX_NOACTIVATE | WS_EX_APPWINDOW
+    style &= ~WS_EX_TOOLWINDOW  # 让任务栏/Alt+Tab 能找到它，方便右键关闭
     if on:
         style |= WS_EX_TRANSPARENT
     else:
@@ -696,9 +699,22 @@ def build_advice(d, goal=None):
 
 
 # ------------------------------------------------------------------ 浮窗
+def res_path(name):
+    base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+    p = os.path.join(base, name)
+    return p if os.path.exists(p) else ""
+
+
 class Overlay:
     def __init__(self):
         self.root = tk.Tk()
+        self.root.title("酒诡助手")
+        _icon = res_path("pukey.ico")
+        if _icon:
+            try:
+                self.root.iconbitmap(_icon)
+            except Exception:
+                pass
         self.root.withdraw()
         self.root.overrideredirect(True)
         self.root.attributes("-topmost", True)
@@ -710,6 +726,7 @@ class Overlay:
         self.last_sig = None
         self.last_pos = None
         self.prev_f9 = False
+        self.prev_f10 = False
         self.drag = None
         self._gwnd = 0
         self._last_topmost = 0.0
@@ -929,7 +946,7 @@ class Overlay:
             self.label(o, "当前不在对局中（酒吧探索 / 剧情过场）", self.f_body, DIM, BG).pack(pady=(6, 4))
             for step in goal.get("steps", [])[:4]:
                 self.label(o, "  · " + step, self.f_small, DIM, BG).pack(fill="x")
-            self.label(o, "点上方目标可切换结局 · F9 隐藏 · Ctrl+F9 鼠标穿透",
+            self.label(o, "点上方目标可切换结局 · F9 隐藏 · Ctrl+F9 穿透 · Ctrl+F10 退出",
                        self.f_small, "#6b4d5e", BG).pack(fill="x", pady=(10, 0))
             return
 
@@ -1039,7 +1056,7 @@ class Overlay:
                 if c["hint"]:
                     self.label(o, f"   {c['hint']}", self.f_small, WARN if usable else DIM, BG).pack(fill="x")
 
-        self.label(o, "拖动标题可移动 · F9 隐藏 · Ctrl+F9 鼠标穿透", self.f_small, "#6b4d5e", BG).pack(fill="x", pady=(6, 0))
+        self.label(o, "拖动标题可移动 · F9 隐藏 · Ctrl+F9 穿透 · Ctrl+F10 退出", self.f_small, "#6b4d5e", BG).pack(fill="x", pady=(6, 0))
 
     # ---------- loop
     def hotkeys(self):
@@ -1055,6 +1072,17 @@ class Overlay:
                 else:
                     self.root.withdraw()
         self.prev_f9 = f9
+        # Ctrl+F10：退出浮窗（全局生效，不需要先点浮窗）
+        f10 = key_down(0x79)
+        if f10 and not self.prev_f10 and key_down(0x11):
+            self.quit_app()
+        self.prev_f10 = f10
+
+    def quit_app(self):
+        try:
+            self.root.destroy()
+        except Exception:
+            pass
 
     def tick(self):
         self.hotkeys()
@@ -1082,14 +1110,20 @@ class Overlay:
                 elif self.last_sig != "waiting":
                     self.last_sig = "waiting"
                     self.clear()
-                    wait_title = self.label(self.outer, "⣿ 酒诡助手", self.f_title, ACCENT, BG)
-                    wait_title.pack(anchor="w")
-                    wait_title.bind("<ButtonPress-1>", self.drag_start)
-                    wait_title.bind("<B1-Motion>", self.drag_move)
-                    wait_title.bind("<ButtonRelease-1>", self.drag_end)
+                    wait_head = tk.Frame(self.outer, bg=BG)
+                    wait_head.pack(fill="x")
+                    wait_title = self.label(wait_head, "⣿ 酒诡助手", self.f_title, ACCENT, BG)
+                    wait_title.pack(side="left")
+                    wait_close = tk.Label(wait_head, text="✕", font=self.f_small, fg=DIM, bg=BG, cursor="hand2")
+                    wait_close.pack(side="right", padx=(6, 0))
+                    wait_close.bind("<Button-1>", lambda e: self.quit_app())
+                    for wdg in (wait_head, wait_title):
+                        wdg.bind("<ButtonPress-1>", self.drag_start)
+                        wdg.bind("<B1-Motion>", self.drag_move)
+                        wdg.bind("<ButtonRelease-1>", self.drag_end)
                     self.label(self.outer, "等待游戏数据…\n请确认 UE4SS 插件已加载并进入游戏",
                                self.f_body, DIM, BG).pack(pady=18)
-                    self.label(self.outer, "拖动标题可移动 · F9 隐藏 · Ctrl+F9 鼠标穿透",
+                    self.label(self.outer, "拖动标题可移动 · F9 隐藏 · Ctrl+F9 穿透 · Ctrl+F10 退出",
                                self.f_small, "#6b4d5e", BG).pack(fill="x", pady=(12, 0))
                     self.place()
         self.root.after(200, self.tick)

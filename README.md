@@ -3,10 +3,7 @@
 《酒鬼女神的酒诡 / PUKEY GODDESS SHOT TRICK》单机辅助浮窗：
 自动读取对局真实状态，贴在游戏窗口右侧显示 **酒杯真实度数、喝下结果、爆醉风险、手牌可用性与建议**。
 
-> An unofficial overlay assistant for *PUKEY GODDESS SHOT TRICK* (UE4SS Lua bridge → external Python/Tk overlay).
->
 > 单机游戏、无联网、无反作弊。工具只读取内存中的对局数据并显示，不修改游戏数值，也不自动操作。
-> 非官方粉丝工具，与 Alliance Arts 无关；游戏画面/角色版权归原作者所有，README 里的截图仅用于说明功能。
 
 ---
 
@@ -28,6 +25,7 @@
 | --- | --- |
 | `F9` | 显示 / 隐藏浮窗 |
 | `Ctrl + F9` | 切换鼠标穿透（浮窗压到游戏画面上时可打开，让点击穿透到游戏） |
+| `Ctrl + F10` | **退出浮窗**（全局有效，不用先点浮窗；点右上角 `✕` 或任务栏右键关闭也可以） |
 | **拖动标题行** | 按住「⣿ 酒诡助手」那一行拖动到任意位置；松手后位置会**记住**，并且以后随游戏窗口一起移动（相对位置不变）。拖动/点击不会抢走游戏焦点 |
 
 窗口默认吸附在游戏窗口**右边缘外侧**；如果屏幕放不下，会贴到游戏窗口**内侧右边**。
@@ -192,16 +190,14 @@
 
 ```
 PukeyOverlay\
+├─ PukeyOverlay.exe          # 打包好的单文件程序（推荐直接运行）
 ├─ pukey_overlay.py          # 源码（tkinter + Win32 吸附/拖动/穿透）
-├─ PukeyOverlay.exe          # 打包版（Releases 下载，不在仓库里）
-├─ overlay_config.json       # 拖动位置 + 目标结局（自动生成，可删除重置）
-├─ game_path.example.txt     # 游戏路径示例（复制为 game_path.txt 使用）
+├─ overlay_config.json       # 拖动后的相对位置（自动生成，可删除重置）
 ├─ StartGameWithOverlay.bat
 ├─ StartOverlay.bat
 ├─ InstallMod.ps1            # 安装/更新 UE4SS 插件
 ├─ mod_src\PukeyBridge\Scripts\main.lua   # UE4SS Lua 桥接（读内存 → JSON）
 ├─ screenshots\              # 效果图
-├─ LICENSE                   # MIT
 └─ README.md
 ```
 
@@ -226,7 +222,7 @@ PukeyOverlay\
 改完 `pukey_overlay.py` 后：
 
 ```powershell
-cd <项目目录>
+cd PukeyOverlay
 python -m PyInstaller --noconfirm --clean --onefile --windowed --name PukeyOverlay pukey_overlay.py
 copy dist\PukeyOverlay.exe .\PukeyOverlay.exe
 ```

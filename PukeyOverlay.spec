@@ -5,7 +5,7 @@ a = Analysis(
     ['pukey_overlay.py'],
     pathex=[],
     binaries=[],
-    datas=[],
+    datas=[('pukey.ico', '.')],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},
