@@ -422,6 +422,35 @@ def card_usable(c, p):
     return (p.get("alc") or 0) >= req
 
 
+# 酒 → 七宗罪专属酒诡卡（喝到对应地狱之酒后，下个抽牌阶段得到对应卡）
+DRINK_CARDS = [
+    {"keys": ["路西法", "lucifer"], "card": "天堂地狱", "soul": "傲慢之魂Ⅰ"},
+    {"keys": ["贝尔芬格", "belphegor"], "card": "错乱之钟", "soul": "怠惰之魂Ⅰ"},
+    {"keys": ["阿斯莫德", "asmodeus"], "card": "呕吐之吻", "soul": "色欲之魂Ⅰ"},
+    {"keys": ["玛门", "mammon"], "card": "恶魔的祝福", "soul": "贪婪之魂Ⅰ"},
+    {"keys": ["撒旦", "satan"], "card": "碎杯破局", "soul": "愤怒之魂Ⅰ"},
+    {"keys": ["利维坦", "leviathan"], "card": "重置一饮", "soul": "嫉妒之魂Ⅰ"},
+    {"keys": ["别西卜", "beelzebub"], "card": "兴奋剂", "soul": "暴食之魂Ⅰ"},
+]
+
+# 不同结局路线特别想要的卡（用于高亮对应酒）
+GOAL_CARDS = {
+    "goddess": ["呕吐之吻"],
+    "lussuria": ["呕吐之吻"],
+    "pukey_finish": ["呕吐之吻"],
+    "cooloff3": ["冷静"],
+}
+
+
+def drink_card(name):
+    low = str(name or "").lower()
+    for m in DRINK_CARDS:
+        for k in m["keys"]:
+            if k.lower() in low:
+                return m
+    return None
+
+
 def build_advice(d, goal=None):
     p = d.get("p") or {}
     fam = d.get("fam") or {}
@@ -449,6 +478,7 @@ def build_advice(d, goal=None):
             offers = []
     rule_offer = offers[0] if offers else None
     mode = (goal or {}).get("mode", "normal")
+    want_cards = set(GOAL_CARDS.get((goal or {}).get("key"), []))
 
     if pending_rule or rule_offer:
         stage = "rule"
@@ -480,10 +510,14 @@ def build_advice(d, goal=None):
             after = p_alc + a
             bust = (after >= p_max) if (a >= 0 and BUST_ON_EQUAL) else (after > p_max if a >= 0 else False)
             fam_after = f_alc + a
+            dc = drink_card(g.get("name"))
             entries.append({
                 "g": g, "a": a, "after": after, "bust": bust, "margin": p_max - after,
                 "fam_after": fam_after, "fam_bust": fam_after >= f_max,
                 "fam_over": fam_after - f_max, "pos": names[idx] if idx < len(names) else "",
+                "card": dc["card"] if dc else None,
+                "card_soul": dc["soul"] if dc else None,
+                "want": bool(dc and dc["card"] in want_cards),
                 "score": 0.0,
             })
 
@@ -524,6 +558,8 @@ def build_advice(d, goal=None):
                                       f"{best['after']}/{p_max}（余 {best['margin']}）")
             else:
                 out["summary"] = "本轮三杯喝了都会爆醉 —— 考虑用卡或放弃这轮"
+            if safe and best is not None and best.get("card"):
+                out["summary"] += f"；喝它得卡：{best['card']}"
 
         # ---- 按目标结局覆盖选杯建议
         if entries:
@@ -571,7 +607,13 @@ def build_advice(d, goal=None):
                         "special_cnt": special_cnt}
         out["summary"] = f"组合奖励 ≈ +{bonus} 金币（基础 {total} + 特殊 {special}）×{mult}"
         for b in bottles:
-            out["bottles"].append({"a": b.get("a"), "name": b.get("name"), "sp": b.get("sp")})
+            dc = drink_card(b.get("name"))
+            out["bottles"].append({
+                "a": b.get("a"), "name": b.get("name"), "sp": b.get("sp"),
+                "card": dc["card"] if dc else None,
+                "soul": dc["soul"] if dc else None,
+                "want": bool(dc and dc["card"] in want_cards),
+            })
 
     # ---- 手牌
     for c in cards:
@@ -1007,6 +1049,10 @@ class Overlay:
                 if e["fam_bust"]:
                     famtxt += f"  超醉 +{max(0, e['fam_over'])}"
                 self.label(o, famtxt, self.f_small, DIM, bgc).pack(fill="x")
+                if e.get("card"):
+                    star = "★" if e.get("want") else ""
+                    self.label(o, f"    喝这杯 → 得卡：{star}{e['card']}（{e['card_soul']}）",
+                               self.f_small, GOOD if e.get("want") else DIM, bgc).pack(fill="x")
 
             foc = [e for e in adv["glasses"] if e["g"].get("focus")]
             if foc:
@@ -1022,8 +1068,9 @@ class Overlay:
                           f" ×{combo.get('mult')} = 奖励 +{combo.get('bonus')} 金币",
                        self.f_small, DIM, BG).pack(fill="x", pady=(4, 2))
             for i, b in enumerate(adv["bottles"]):
-                self.label(o, f"  {i + 1}. {b['name']}  {b['a']:+d}{'  ★特殊' if b['sp'] else ''}",
-                           self.f_body, FG, BG).pack(fill="x")
+                extra = f"  → 得卡：{b['card']}" if b.get("card") else ""
+                self.label(o, f"  {i + 1}. {b['name']}  {b['a']:+d}{'  ★特殊' if b['sp'] else ''}{extra}",
+                           self.f_body, GOOD if b.get("want") else FG, BG).pack(fill="x")
 
         # 手牌
         if adv["cards"]:
@@ -1134,9 +1181,11 @@ class Overlay:
         p = adv["p"] or {}
         fam = adv["fam"] or {}
         glasses = [(g["g"].get("name"), g.get("a"), g.get("pos"), bool(g.get("bust")),
-                    bool(g.get("best")), bool(g["g"].get("focus")), bool(g["g"].get("open")))
+                    bool(g.get("best")), bool(g["g"].get("focus")), bool(g["g"].get("open")),
+                    g.get("card"), bool(g.get("want")))
                    for g in adv["glasses"]]
-        bottles = [(b.get("name"), b.get("a"), bool(b.get("sp"))) for b in adv["bottles"]]
+        bottles = [(b.get("name"), b.get("a"), bool(b.get("sp")), b.get("card"), bool(b.get("want")))
+                   for b in adv["bottles"]]
         cards = [(c.get("name"), c.get("req"), bool(c.get("usable")), c.get("hint"), c.get("discard_mark"))
                  for c in adv["cards"]]
         rule = adv.get("pending_rule")
