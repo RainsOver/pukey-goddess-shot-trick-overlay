@@ -146,6 +146,8 @@ RULES = [
      "base": 70, "tags": ["lastcall"]},
     {"keys": ["宿醉", "hangover"], "name": "宿醉", "desc": "随机一张手牌变成坏酒（Bad Buzz）",
      "base": 55, "tags": ["cards"]},
+    {"keys": ["诡计税", "trick tax", "tax"], "name": "诡计税", "desc": "使用酒诡卡需要消耗硬币",
+     "base": 45, "tags": ["cards", "coin"]},
 ]
 
 

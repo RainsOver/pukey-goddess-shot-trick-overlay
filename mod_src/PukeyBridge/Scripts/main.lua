@@ -369,43 +369,85 @@ local function build_state()
         end
     end
 
-    -- 梵诡（规则）选择界面：BeforeStart 手牌界面 widget 上的 CurrentFamRule
-    if hws then
-        local gauge = get(sub, "FamRuleGauge") or 0
-        local gauge_max = 3
-        local rule_asset = get(sub, "MainGameRule")
-        if valid(rule_asset) then
-            gauge_max = get(rule_asset, "FamRuleGaugeMax") or 3
-        end
-        for _, w in ipairs(hws) do
+    -- 梵诡（规则）选择界面
+    local gauge = get(sub, "FamRuleGauge") or 0
+    local gauge_max = 3
+    local rule_asset = get(sub, "MainGameRule")
+    if valid(rule_asset) then
+        gauge_max = get(rule_asset, "FamRuleGaugeMax") or 3
+    end
+
+    local function rule_from_obj(r)
+        if not valid(r) then return nil end
+        local cls = safe(function() return r:GetClass() end)
+        if cls == nil then return nil end
+        local cname = safe(function() return cls:GetFName():ToString() end) or ""
+        if not cname:find("FamSkill") then return nil end
+        local rname = ftext(r, "ItemName")
+        if type(rname) ~= "string" or rname == "" then return nil end
+        if rname:find("TrivialObject") or rname:find("000000") then return nil end
+        return { name = rname, id = get(r, "SkillItemID") }
+    end
+
+    local sg = safe(function() return FindAllOf("WB_MainGame_SuggestFamRule_C") end)
+    if sg then
+        for _, w in ipairs(sg) do
             if valid(w) then
-                local r = get(w, "CurrentFamRule")
-                if valid(r) then
-                    local cname = ""
-                    local cls = safe(function() return r:GetClass() end)
-                    if cls then
-                        cname = safe(function() return cls:GetFName():ToString() end) or ""
-                    end
-                    local rname = nil
-                    if cname:find("FamSkill") then
-                        rname = ftext(r, "ItemName")
-                    end
-                    if type(rname) == "string" and rname ~= ""
-                        and not rname:find("TrivialObject") and not rname:find("000000")
-                        and gauge >= gauge_max then
-                        s.rule_offer = { name = rname, id = get(r, "SkillItemID") }
-                        break
-                    end
+                local ro = rule_from_obj(get(w, "Skill"))
+                if ro ~= nil then
+                    s.rule_offer = ro
+                    break
                 end
             end
         end
     end
-    if s.rule_offer ~= nil then
-        local cost = safe(function() return sub:GetFamRuleChangeCost() end)
-        if type(cost) == "number" and cost > 0 then
-            s.rule_cost = cost
-            s.stage = "rule"
+    if s.rule_offer == nil and hws then
+        for _, w in ipairs(hws) do
+            if valid(w) then
+                local ro = rule_from_obj(get(w, "CurrentFamRule"))
+                if ro ~= nil then
+                    s.rule_offer = ro
+                    break
+                end
+            end
         end
+    end
+    local cost = safe(function() return sub:GetFamRuleChangeCost() end)
+    if s.rule_offer ~= nil and type(cost) == "number" and cost > 0 and gauge >= gauge_max then
+        s.rule_cost = cost
+        s.stage = "rule"
+    end
+
+    -- 规则界面调试信息（排查用）
+    if gauge >= gauge_max or s.rule_offer ~= nil then
+        local dbg = {}
+        table.insert(dbg, "gauge=" .. tostring(gauge) .. "/" .. tostring(gauge_max))
+        table.insert(dbg, "cost=" .. tostring(cost))
+        table.insert(dbg, "suggest_widgets=" .. tostring(sg and #sg or 0))
+        if sg then
+            for i, w in ipairs(sg) do
+                if valid(w) then
+                    local sk = get(w, "Skill")
+                    table.insert(dbg, string.format("sg[%d] skill=%s", i, tostring(fullname(sk))))
+                end
+            end
+        end
+        table.insert(dbg, "hws=" .. tostring(hws and #hws or 0))
+        if hws then
+            for i, w in ipairs(hws) do
+                if valid(w) then
+                    local cw = get(w, "CurrentFamRule")
+                    table.insert(dbg, string.format("hw[%d] cur=%s", i, tostring(fullname(cw))))
+                end
+            end
+        end
+        if s.rule_offer ~= nil then
+            table.insert(dbg, "OFFER name=" .. tostring(s.rule_offer.name) .. " id=" .. tostring(s.rule_offer.id))
+        else
+            table.insert(dbg, "OFFER none")
+        end
+        local df = io.open(TMP .. [[\pukey_rule_debug.txt]], "w")
+        if df then df:write(table.concat(dbg, "\n")) df:close() end
     end
 
     s.rule = collect_rule(get(sub, "MainGameRule"))
