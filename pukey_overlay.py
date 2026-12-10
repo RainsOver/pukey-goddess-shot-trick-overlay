@@ -141,7 +141,7 @@ RULES = [
      "base": 85, "tags": ["abv_up", "high_only"]},
     {"keys": ["限制", "limit"], "name": "限制", "desc": "本回合只能使用随机一种卡牌",
      "base": 80, "tags": ["cards", "limit"]},
-    {"keys": ["恶魔法令", "恶魔敕令", "decree", "法令", "敕令"], "name": "恶魔法令",
+    {"keys": ["恶魔谕令", "恶魔法令", "恶魔敕令", "谕令", "decree", "法令", "敕令"], "name": "恶魔法令",
      "desc": "梵喝酒反而降低她的醉意（机制反转）", "base": 95, "tags": ["fam_down"]},
     {"keys": ["终杯宣告", "终杯", "最后召唤", "最后通牒", "last call", "最后"], "name": "终杯宣告",
      "desc": "法姆只能被超醉击败；非超醉会恢复为醉酒度上限-6", "base": 70, "tags": ["lastcall"]},
