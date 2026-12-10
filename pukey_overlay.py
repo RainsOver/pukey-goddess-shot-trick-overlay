@@ -119,33 +119,36 @@ ENDINGS = [
 ]
 
 # 梵诡（规则）目录：base = 普通胜利路线下的严重程度（越高越该刷新）
+# 名称同时匹配中文（游戏内翻译可能有出入）和英文原名
 RULES = [
-    {"keys": ["双倍", "double"], "name": "双倍", "desc": "酒精度×2、硬币×2；她的规则来得更快",
+    {"keys": ["双倍", "double"], "name": "双倍", "desc": "饮品酒精度×2、硬币×2；梵的下个规则更快到来",
      "base": 85, "tags": ["abv_up", "coin_up"]},
-    {"keys": ["三倍", "triple"], "name": "三倍", "desc": "酒精度×3、硬币×3；她下回合就改规则",
+    {"keys": ["三倍", "triple"], "name": "三倍", "desc": "饮品酒精度×3、硬币×3；梵下回合就改规则",
      "base": 95, "tags": ["abv_up", "coin_up"]},
-    {"keys": ["水", "water chaser", "chaser"], "name": "清水追饮", "desc": "酒单里加入水（-3），更安全",
+    {"keys": ["水追", "酒后水", "water chaser", "chaser", "水"], "name": "水追", "desc": "酒单加入水（默认 -3），可以降醉",
      "base": 10, "tags": ["water"]},
-    {"keys": ["地狱烈酒", "hellspirytus"], "name": "地狱烈酒", "desc": "酒单里加入 9 度的地狱烈酒",
+    {"keys": ["地狱烈酒", "hellspirytus"], "name": "地狱烈酒", "desc": "酒单加入地狱烈酒（默认 9 度）",
      "base": 75, "tags": ["abv_up", "high_only"]},
-    {"keys": ["阿斯塔", "astaquila"], "name": "阿斯塔基拉", "desc": "梵的醉意减半，并加入等量度数的阿斯塔基拉",
+    {"keys": ["阿斯塔", "astaquila"], "name": "阿斯塔奎拉", "desc": "梵的醉意减半，并加入等量度数的阿斯塔奎拉",
      "base": 65, "tags": ["fam_down"]},
-    {"keys": ["混沌", "chaos"], "name": "混沌诡计", "desc": "手牌全部随机替换（不含恶魔之肝/烂醉）",
+    {"keys": ["混沌诡计", "混乱把戏", "混沌", "混乱", "chaos", "把戏"], "name": "混乱把戏", "desc": "手牌全部随机替换（不含恶魔之肝/坏嗡嗡）",
      "base": 60, "tags": ["cards"]},
-    {"keys": ["骤死", "猝死", "sudden death", "sudden"], "name": "骤死", "desc": "只提供 5 度以上的酒",
+    {"keys": ["殊死一搏", "突然死亡", "骤死", "猝死", "sudden"], "name": "突然死亡", "desc": "本回合只提供 5 度以上的饮品",
      "base": 75, "tags": ["abv_up", "high_only"]},
     {"keys": ["脑雾", "brain fog", "brain"], "name": "脑雾", "desc": "所有卡牌所需醉意 +20",
      "base": 80, "tags": ["cards"]},
-    {"keys": ["天启", "末日", "armageddon"], "name": "末日", "desc": "只提供水（-3）和地狱烈酒（9）",
+    {"keys": ["末日", "armageddon"], "name": "末日", "desc": "本回合只提供水（-3）和地狱烈酒（9）",
      "base": 85, "tags": ["abv_up", "high_only"]},
     {"keys": ["限制", "limit"], "name": "限制", "desc": "本回合只能使用随机一种卡牌",
      "base": 80, "tags": ["cards", "limit"]},
-    {"keys": ["敕令", "decree", "法令"], "name": "恶魔敕令", "desc": "梵喝酒反而降低她的醉意",
-     "base": 95, "tags": ["fam_down"]},
-    {"keys": ["最后", "last call", "lastcall"], "name": "最后通牒", "desc": "梵只能被超醉击败，小胜会被重置到上限-6",
-     "base": 70, "tags": ["lastcall"]},
-    {"keys": ["宿醉", "hangover"], "name": "宿醉", "desc": "随机一张手牌变成坏酒（Bad Buzz）",
+    {"keys": ["恶魔法令", "恶魔敕令", "decree", "法令", "敕令"], "name": "恶魔法令",
+     "desc": "梵喝酒反而降低她的醉意（机制反转）", "base": 95, "tags": ["fam_down"]},
+    {"keys": ["最后召唤", "最后通牒", "last call", "最后"], "name": "最后召唤",
+     "desc": "梵只能被超醉击败，小胜会被重置到上限-6", "base": 70, "tags": ["lastcall"]},
+    {"keys": ["宿醉", "hangover"], "name": "宿醉", "desc": "随机一张手牌变成坏嗡嗡（Bad Buzz）",
      "base": 55, "tags": ["cards"]},
+    {"keys": ["梵的祝福", "祝福", "femme's blessing", "femme’s blessing", "blessing"], "name": "梵的祝福",
+     "desc": "你的醉意上限 -10，除非你喝的酒比梵更烈", "base": 60, "tags": ["player_max_down"]},
     {"keys": ["诡计税", "trick tax", "tax"], "name": "诡计税", "desc": "使用酒诡卡需要消耗硬币",
      "base": 45, "tags": ["cards", "coin"]},
 ]
@@ -177,7 +180,9 @@ def rule_severity(rule, mode):
     base = rule["base"] if rule else 50
     tags = set(rule["tags"]) if rule else set()
     if mode in ("lose_overkill", "lose_final"):
-        if "abv_up" in tags:
+        if "player_max_down" in tags:
+            base = 20
+        elif "abv_up" in tags:
             base = 15
         elif "water" in tags:
             base = 85
@@ -192,6 +197,8 @@ def rule_severity(rule, mode):
             base = 20
         elif "abv_up" in tags:
             base = 45
+        elif "player_max_down" in tags:
+            base = 70
         elif "water" in tags:
             base = 40
         elif "cards" in tags:
