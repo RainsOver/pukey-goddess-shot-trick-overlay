@@ -1,5 +1,7 @@
 # 酒诡助手（PukeyOverlay）
 
+> English: [README.en.md](README.en.md)
+
 《酒鬼女神的酒诡 / PUKEY GODDESS SHOT TRICK》单机辅助浮窗：
 自动读取对局真实状态，贴在游戏窗口右侧显示 **酒杯真实度数、喝下结果、爆醉风险、手牌可用性与建议**。
 

@@ -1,0 +1,61 @@
+# PukeyOverlay
+
+An unofficial overlay assistant for **Drunken Goddess Reflux / PUKEY GODDESS SHOT TRICK**
+(single-player, offline; it only reads game memory and displays information — it never modifies values or plays for you).
+
+The overlay sits next to the game window and shows:
+
+- **True ABV of all three shot glasses**, the result of drinking, bust warnings, and what happens if Femme drinks
+- **Card usability and advice** (Check / Double-Fist / Cool Off / Demon's Blessing / Bell of Confusion /
+  Breakthrough / Doping / Heaven or Hell / Pukey Kiss / Resetting Shot / Demon's Liver / Bad Buzz)
+- **Which card each drink grants** (e.g. `Satavodka +5 → Card: Breakthrough`)
+- **Femme's Rule suggestions** with reroll-vs-accept star rating and cost (15 rules)
+- **Discard priority** when over the hand limit
+- **11 ending routes**: click the goal row to switch ending; battle advice adapts
+- **Gameplay mode**: turn ABV peek off (Ctrl+F8) for a true Russian-roulette feel — the overlay then shows
+  only the ABV pool, bust probability, expected value and possible cards
+- **Bilingual UI**: Chinese/English, auto-follows the game language, manual toggle available
+- Drag by the title, position/scale remembered, F9 hide, Ctrl+F9 click-through, Ctrl+F10 quit
+
+## Install (one file)
+
+Download **`PukeySetup.exe`** from Releases. It bundles UE4SS v4.0.0, the PukeyBridge mod and the overlay.
+
+1. Close the game.
+2. Run `PukeySetup.exe` (the installer UI is currently Chinese; it auto-detects the game folder —
+   pink **开始安装** button = Install).
+3. Pick where the overlay should live (default: `<game>\Binaries\Win64\PukeyOverlay`) and click install.
+4. A desktop shortcut **PukeyOverlay** is created.
+5. Start the game from Steam, then double-click the shortcut.
+
+> If the game is under Program Files, run the installer as administrator.
+> If Defender warns, choose "Run anyway" (unsigned hobby build).
+
+## Controls
+
+| Key | Action |
+| --- | --- |
+| `F9` | hide / show overlay |
+| `Ctrl + F9` | toggle mouse click-through |
+| `Ctrl + F10` | quit overlay |
+| `Ctrl + [` / `Ctrl + ]` | shrink / enlarge overlay |
+| drag the title | move (position is remembered, relative to the game window) |
+| drag ◢ | resize width |
+| click the goal row | cycle ending |
+| click `ABV peek` / `Language` | toggle peek mode / language |
+
+## Language
+
+The overlay follows the game's language: playing in English shows the English UI, Chinese shows Chinese.
+You can also switch manually with the `Language: English ⇄` row (saved to `overlay_config.json`).
+
+Card and drink names use the **official in-game English FText** (exported from the game with `-culture=en`),
+e.g. `Lucifabsinthe`, `Belphemead`, `Asmoretto`, `Satavodka`, `Mammotreau`, `Leviavit`, `Beelzebourbon`.
+See `docs/i18n_glossary.md` for the full Chinese/English term table.
+
+## Notes
+
+- Requires UE4SS v4.0.0 (installed by the setup).
+- Endings are story spoilers — the goal row is optional.
+- Unofficial fan tool; not affiliated with Alliance Arts. Game assets belong to their owners.
+- MIT licensed.
