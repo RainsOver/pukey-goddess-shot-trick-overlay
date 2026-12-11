@@ -32,7 +32,7 @@ STATE_PATH = os.path.join(tempfile.gettempdir(), "pukey_overlay_state.json")
 BASE_DIR = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
 CONFIG_PATH = os.path.join(BASE_DIR, "overlay_config.json")
 GAME_PROCESS = "PUKEY_GODDESS_SHOT_TRICK-Win64-Shipping.exe"
-VERSION = "v1.4.3"
+VERSION = "v1.5.0"
 WIDTH = 392
 MIN_WIDTH = 260
 MAX_WIDTH = 560
@@ -417,6 +417,9 @@ def load_config():
         sc = data.get("scale")
         if isinstance(sc, (int, float)):
             cfg["scale"] = float(sc)
+        rv = data.get("reveal")
+        if isinstance(rv, bool):
+            cfg["reveal"] = rv
     except Exception:
         pass
     return cfg
@@ -468,7 +471,7 @@ def drink_card(name):
     return None
 
 
-def build_advice(d, goal=None):
+def build_advice(d, goal=None, reveal=True):
     p = d.get("p") or {}
     fam = d.get("fam") or {}
     glasses = d.get("glasses") or []
@@ -598,6 +601,48 @@ def build_advice(d, goal=None):
                     out["summary"] += f"；超醉还差 {need} 点（她需 ≥ {f_max + 10}）"
                 else:
                     out["summary"] += "；她已进入超醉区间，收掉这局"
+
+        # ---- 随机模式：隐藏每杯对应关系，只给度数池/概率/可能得卡
+        if not reveal and entries:
+            pool = sorted(e["a"] for e in entries)
+            n = len(pool)
+
+            def bust_at(a):
+                if a < 0:
+                    return False
+                return (p_alc + a >= p_max) if BUST_ON_EQUAL else (p_alc + a > p_max)
+
+            bust_cnt = sum(1 for a in pool if bust_at(a))
+            evv = (sum(pool) / n) if n else 0.0
+            drinks = []
+            seen = set()
+            for e in entries:
+                nm = e["g"].get("name")
+                if nm and nm not in seen:
+                    seen.add(nm)
+                    dc = drink_card(nm)
+                    drinks.append({"name": nm, "a": e["a"],
+                                   "card": dc["card"] if dc else None,
+                                   "soul": dc["soul"] if dc else None,
+                                   "want": bool(dc and dc["card"] in want_cards)})
+            drinks.sort(key=lambda x: x["a"])
+            cards_seen = []
+            for dkr in drinks:
+                if dkr["card"] and dkr["card"] not in [c["card"] for c in cards_seen]:
+                    cards_seen.append({"card": dkr["card"], "soul": dkr["soul"], "want": dkr["want"]})
+            for e in entries:
+                e["a"] = None
+                e["hidden"] = True
+                e["best"] = False
+                e["bust"] = False
+                e["card"] = None
+                e["card_soul"] = None
+                e["want"] = False
+            out["random"] = {"pool": pool, "n": n, "bust": bust_cnt, "ev": evv,
+                             "drinks": drinks, "cards": cards_seen}
+            pool_txt = " / ".join(f"{a:+d}" for a in pool)
+            out["summary"] = (f"随机模式：位置未知；随机选一杯爆醉概率 {bust_cnt}/{n}，"
+                              f"期望 {evv:+.1f}（度数池见下）")
 
     # ---- 改规则
     if pending_rule:
@@ -792,6 +837,8 @@ class Overlay:
         self.cfg = load_config()
         self.offset = self.cfg.get("offset")   # 相对游戏窗口左上角的偏移 [dx, dy]
         self.goal_key = self.cfg.get("goal") or "goddess"
+        self.reveal = bool(self.cfg.get("reveal", True))
+        self.prev_f8 = False
         self.scale = float(self.cfg.get("scale") or default_scale())
         self.scale = max(0.65, min(1.30, self.scale))
         self.width = int(WIDTH * self.scale)
@@ -857,6 +904,12 @@ class Overlay:
         idx = (idx + step) % len(ENDINGS)
         self.goal_key = ENDINGS[idx]["key"]
         self.cfg["goal"] = self.goal_key
+        save_config(self.cfg)
+        self.last_sig = None
+
+    def toggle_reveal(self):
+        self.reveal = not self.reveal
+        self.cfg["reveal"] = self.reveal
         save_config(self.cfg)
         self.last_sig = None
 
@@ -1033,6 +1086,16 @@ class Overlay:
         self.label(grow, "  左键/右键切换", self.f_small, "#6b4d5e", BG).pack(side="left")
         self.label(o, f"   {goal['hint']}", self.f_small, DIM, BG).pack(fill="x")
 
+        # 度数透视开关
+        rrow = tk.Frame(o, bg=BG)
+        rrow.pack(fill="x", pady=(1, 0))
+        rtxt = "开" if self.reveal else "关（随机模式）"
+        rlab = tk.Label(rrow, text=f"度数透视：{rtxt} ⇄", font=self.f_small,
+                        fg=WARN if not self.reveal else DIM, bg=BG, anchor="w", cursor="hand2")
+        rlab.pack(side="left")
+        rlab.bind("<Button-1>", lambda e: self.toggle_reveal())
+        self.label(rrow, "  点击切换（Ctrl+F8）", self.f_small, "#6b4d5e", BG).pack(side="left")
+
         keys = d.get("owned_keys") or []
         paintings = d.get("seen_paintings") or []
         achieved = d.get("achieved_endings")
@@ -1094,36 +1157,57 @@ class Overlay:
 
         # 酒杯
         if adv["glasses"]:
-            self.label(o, "酒杯（真实度数 / 喝下结果）", self.f_small, DIM, BG).pack(fill="x", pady=(2, 2))
-            for e in adv["glasses"]:
-                bgc = BG2 if e["best"] else BG
-                row = tk.Frame(o, bg=bgc, padx=6, pady=3)
-                row.pack(fill="x", pady=1)
-                tag = "★" if e["best"] else " "
-                self.label(row, f"{tag}{e.get('pos', '')} {e['g'].get('name') or '?'}",
-                           self.f_body, FG, bgc).pack(side="left")
-                self.label(row, f"{e['a']:+d}", self.f_big, ACCENT if e["best"] else DIM, bgc).pack(side="left", padx=5)
-                if e["bust"]:
-                    self.label(row, f"→ {e['after']}/{fmt_int(p_max)} 爆醉", self.f_small, BAD, bgc).pack(side="right")
-                else:
-                    extra = " 逼爆恶魔" if e.get("fam_forced_bust") else f" 余{e['margin']}"
-                    self.label(row, f"→ {e['after']}/{fmt_int(p_max)}{extra}", self.f_small,
-                               GOOD if e["margin"] > 3 else WARN, bgc).pack(side="right")
-                famtxt = f"    恶魔若喝 → {e['fam_after']}/{fmt_int(f_max)}"
-                if e["fam_bust"]:
-                    famtxt += f"  超醉 +{max(0, e['fam_over'])}"
-                self.label(o, famtxt, self.f_small, DIM, bgc).pack(fill="x")
-                if e.get("card"):
-                    star = "★" if e.get("want") else ""
-                    self.label(o, f"    喝这杯 → 得卡：{star}{e['card']}（{e['card_soul']}）",
-                               self.f_small, GOOD if e.get("want") else DIM, bgc).pack(fill="x")
+            rnd = adv.get("random")
+            if rnd:
+                self.label(o, "酒杯（随机模式：位置未知）", self.f_small, DIM, BG).pack(fill="x", pady=(2, 2))
+                for e in adv["glasses"]:
+                    row = tk.Frame(o, bg=BG, padx=6, pady=3)
+                    row.pack(fill="x", pady=1)
+                    self.label(row, f"{e.get('pos', '')} ?", self.f_body, FG, BG).pack(side="left")
+                    self.label(row, "度数未知", self.f_small, DIM, BG).pack(side="right")
+                pool_txt = " / ".join(f"{a:+d}" for a in rnd["pool"])
+                self.label(o, f"度数池：{pool_txt}（三杯随机分配）", self.f_body, FG, BG).pack(fill="x", pady=(3, 0))
+                self.label(o, f"随机选一杯：爆醉 {rnd['bust']}/{rnd['n']}，期望 {rnd['ev']:+.1f}",
+                           self.f_small, WARN if rnd["bust"] else GOOD, BG).pack(fill="x")
+                if rnd["cards"]:
+                    ct = "、".join(("★" if c["want"] else "") + c["card"] + f"（{c['soul']}）"
+                                   for c in rnd["cards"])
+                    self.label(o, f"可能得卡：{ct}", self.f_small,
+                               GOOD if any(c["want"] for c in rnd["cards"]) else DIM, BG).pack(fill="x")
+                if rnd["drinks"]:
+                    dt = "；".join(f"{d['name']} {d['a']:+d}" for d in rnd["drinks"])
+                    self.label(o, f"本轮酒：{dt}", self.f_small, DIM, BG).pack(fill="x")
+            else:
+                self.label(o, "酒杯（真实度数 / 喝下结果）", self.f_small, DIM, BG).pack(fill="x", pady=(2, 2))
+                for e in adv["glasses"]:
+                    bgc = BG2 if e["best"] else BG
+                    row = tk.Frame(o, bg=bgc, padx=6, pady=3)
+                    row.pack(fill="x", pady=1)
+                    tag = "★" if e["best"] else " "
+                    self.label(row, f"{tag}{e.get('pos', '')} {e['g'].get('name') or '?'}",
+                               self.f_body, FG, bgc).pack(side="left")
+                    self.label(row, f"{e['a']:+d}", self.f_big, ACCENT if e["best"] else DIM, bgc).pack(side="left", padx=5)
+                    if e["bust"]:
+                        self.label(row, f"→ {e['after']}/{fmt_int(p_max)} 爆醉", self.f_small, BAD, bgc).pack(side="right")
+                    else:
+                        extra = " 逼爆恶魔" if e.get("fam_forced_bust") else f" 余{e['margin']}"
+                        self.label(row, f"→ {e['after']}/{fmt_int(p_max)}{extra}", self.f_small,
+                                   GOOD if e["margin"] > 3 else WARN, bgc).pack(side="right")
+                    famtxt = f"    恶魔若喝 → {e['fam_after']}/{fmt_int(f_max)}"
+                    if e["fam_bust"]:
+                        famtxt += f"  超醉 +{max(0, e['fam_over'])}"
+                    self.label(o, famtxt, self.f_small, DIM, bgc).pack(fill="x")
+                    if e.get("card"):
+                        star = "★" if e.get("want") else ""
+                        self.label(o, f"    喝这杯 → 得卡：{star}{e['card']}（{e['card_soul']}）",
+                                   self.f_small, GOOD if e.get("want") else DIM, bgc).pack(fill="x")
 
-            foc = [e for e in adv["glasses"] if e["g"].get("focus")]
-            if foc:
-                e = foc[0]
-                self.label(o, f"鼠标所指：{e.get('pos', '')} {e['g'].get('name')} {e['a']:+d} → "
-                              f"{e['after']}/{fmt_int(p_max)}{'（爆醉！）' if e['bust'] else ''}",
-                           self.f_body, WARN, BG).pack(fill="x", pady=(3, 0))
+                foc = [e for e in adv["glasses"] if e["g"].get("focus")]
+                if foc:
+                    e = foc[0]
+                    self.label(o, f"鼠标所指：{e.get('pos', '')} {e['g'].get('name')} {e['a']:+d} → "
+                                  f"{e['after']}/{fmt_int(p_max)}{'（爆醉！）' if e['bust'] else ''}",
+                               self.f_body, WARN, BG).pack(fill="x", pady=(3, 0))
 
         # 酒瓶
         if adv["bottles"]:
@@ -1167,7 +1251,7 @@ class Overlay:
                 if c["hint"]:
                     self.label(o, f"   {c['hint']}", self.f_small, WARN if usable else DIM, BG).pack(fill="x")
 
-        self.label(o, "拖动标题 · F9 隐藏 · Ctrl+F9 穿透 · Ctrl+F10 退出 · Ctrl+[ ] 缩放",
+        self.label(o, "拖动标题 · Ctrl+F10 退出 · Ctrl+[ ] 缩放 · 拖 ◢ 调宽",
                    self.f_small, "#6b4d5e", BG).pack(fill="x", pady=(6, 0))
         grip = tk.Label(o, text="◢", font=self.f_small, fg=DIM, bg=BG, cursor="size_nw_se")
         grip.pack(anchor="e")
@@ -1203,6 +1287,11 @@ class Overlay:
         if pl and not self.prev_bracket2 and key_down(0x11):
             self.adjust_scale(0.05)
         self.prev_bracket2 = pl
+        # Ctrl+F8：切换度数透视 / 随机模式
+        f8 = key_down(0x77)
+        if f8 and not self.prev_f8 and key_down(0x11):
+            self.toggle_reveal()
+        self.prev_f8 = f8
 
     def quit_app(self):
         try:
@@ -1222,13 +1311,13 @@ class Overlay:
                 d = load_state()
                 if d and d.get("ok"):
                     try:
-                        adv = build_advice(d, self.current_goal())
+                        adv = build_advice(d, self.current_goal(), self.reveal)
                     except Exception as exc:
                         adv = None
                         print("advice error:", exc)
                     if adv:
                         # 只用“会影响画面”的字段做签名；去掉时间戳等易变字段，避免无意义重绘
-                        sig = self.display_sig(d, adv, self.goal_key)
+                        sig = self.display_sig(d, adv, self.goal_key, self.reveal)
                         if sig != self.last_sig:
                             self.last_sig = sig
                             self.render(d, adv)
@@ -1250,7 +1339,7 @@ class Overlay:
                         wdg.bind("<ButtonRelease-1>", self.drag_end)
                     self.label(self.outer, "等待游戏数据…\n请确认 UE4SS 插件已加载并进入游戏",
                                self.f_body, DIM, BG).pack(pady=18)
-                    self.label(self.outer, "拖动标题 · F9 隐藏 · Ctrl+F9 穿透 · Ctrl+F10 退出 · Ctrl+[ ] 缩放",
+                    self.label(self.outer, "拖动标题 · Ctrl+F10 退出 · Ctrl+[ ] 缩放 · 拖 ◢ 调宽",
                                self.f_small, "#6b4d5e", BG).pack(fill="x", pady=(12, 0))
                     grip = tk.Label(self.outer, text="◢", font=self.f_small, fg=DIM, bg=BG, cursor="size_nw_se")
                     grip.pack(anchor="e")
@@ -1261,7 +1350,7 @@ class Overlay:
         self.root.after(200, self.tick)
 
     @staticmethod
-    def display_sig(d, adv, goal_key=""):
+    def display_sig(d, adv, goal_key="", reveal=True):
         """稳定的渲染签名：不含 t / 浮点噪声，只在真正影响显示时变化"""
         p = adv["p"] or {}
         fam = adv["fam"] or {}
@@ -1275,8 +1364,13 @@ class Overlay:
                  for c in adv["cards"]]
         rule = adv.get("pending_rule")
         combo = adv.get("combo")
+        rnd = adv.get("random")
+        rnd_sig = None
+        if rnd:
+            rnd_sig = (tuple(rnd.get("pool") or []), rnd.get("bust"), rnd.get("n"),
+                       tuple(c.get("card") for c in (rnd.get("cards") or [])))
         return repr((
-            goal_key,
+            goal_key, bool(reveal),
             adv["stage"], d.get("turn"), d.get("coins"), d.get("round"),
             p.get("alc"), p.get("max"), p.get("tp"), p.get("bust"),
             fam.get("alc"), fam.get("max"), fam.get("tp"),
@@ -1284,7 +1378,7 @@ class Overlay:
             (rule or {}).get("name") if rule else None,
             combo.get("bonus") if combo else None,
             combo.get("special") if combo else None,
-            adv.get("discard"),
+            adv.get("discard"), rnd_sig,
             tuple(r.get("name") for r in (adv.get("rule_eval") or {}).get("rules", [])),
             d.get("rule_cost") if adv.get("rule_eval") else None,
             (adv.get("rule_eval") or {}).get("stars"),

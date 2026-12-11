@@ -11,7 +11,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox
 
 APP_TITLE = "酒诡助手 安装程序"
-APP_VERSION = "v1.4.3"
+APP_VERSION = "v1.5.0"
 GAME_EXE = "PUKEY_GODDESS_SHOT_TRICK-Win64-Shipping.exe"
 GAME_SUB = os.path.join("PUKEY_GODDESS_SHOT_TRICK", "PUKEY_GODDESS_SHOT_TRICK", "Binaries", "Win64")
 APP_FOLDER = "PukeyOverlay"
