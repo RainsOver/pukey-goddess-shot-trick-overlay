@@ -10,8 +10,91 @@ import winreg
 import tkinter as tk
 from tkinter import filedialog, messagebox
 
-APP_TITLE = "酒诡助手 安装程序"
-APP_VERSION = "v1.6.0"
+
+def detect_ui_lang():
+    try:
+        import locale
+        code = (locale.getdefaultlocale()[0] or "").lower()
+        return "en" if code and not code.startswith("zh") else "zh"
+    except Exception:
+        return "zh"
+
+
+LANG = os.environ.get("PUKEY_UI_LANG") or detect_ui_lang()
+
+EN = {
+    "酒诡助手 安装程序": "PukeyOverlay Setup",
+    "酒诡助手 PukeyOverlay": "PukeyOverlay",
+    "一键安装 UE4SS + PukeyBridge；浮窗放哪里由你决定。更新时重新运行即可覆盖。":
+        "Installs UE4SS + PukeyBridge and the overlay. Re-run to update.",
+    "游戏目录（Binaries\\Win64）": "Game folder (Binaries\\Win64)",
+    "浮窗安装位置（默认：游戏目录下的 PukeyOverlay 文件夹）":
+        "Overlay location (default: <game>\\PukeyOverlay)",
+    "浏览": "Browse",
+    "创建桌面快捷方式": "Create desktop shortcut",
+    "安装完成后启动浮窗": "Launch overlay after install",
+    "开始安装": "Install",
+    "退出": "Exit",
+    "检测到上次安装：路径已填好，点「开始安装」即可覆盖更新（保留浮窗设置）。":
+        "Previous install found: paths prefilled. Click Install to update (settings are kept).",
+    "提示：安装时请先关闭游戏；装好后从 Steam 正常启动游戏，再点桌面 PukeyOverlay 快捷方式。":
+        "Close the game first. After installing, start the game from Steam, then launch the desktop PukeyOverlay shortcut.",
+    "检测到旧版浮窗，将覆盖更新（overlay_config.json 的设置保留）":
+        "Existing overlay found; updating (overlay_config.json is kept).",
+    "复制 UE4SS 到游戏目录…": "Copying UE4SS into the game folder...",
+    "启用 PukeyBridge 插件…": "Enabling the PukeyBridge mod...",
+    "安装浮窗程序到：": "Installing overlay to: ",
+    "⚠ 这个目录不可写：浮窗能运行，但拖动位置等设置无法保存，建议换到文档/桌面下。":
+        "Warning: this folder is not writable. The overlay runs, but position/scale settings cannot be saved.",
+    "创建桌面快捷方式…": "Creating desktop shortcut...",
+    "启动浮窗…": "Launching overlay...",
+    "完成！": "Done!",
+    "这个目录里没有找到游戏主程序：\n": "Game executable not found in this folder:\n",
+    "游戏正在运行，请先关闭游戏再安装。": "The game is running. Close it before installing.",
+    "安装包数据不完整（缺少 payload），请重新下载。":
+        "Installer payload is missing. Please download the package again.",
+    "无法写入游戏目录：文件可能被占用（游戏没关干净）或需要管理员权限。":
+        "Cannot write to the game folder: files are in use or administrator rights are required.",
+    "没有写入权限。请右键本程序 →「以管理员身份运行」后重试。":
+        "Permission denied. Right-click this program and choose \"Run as administrator\".",
+    "安装失败：\n": "Install failed:\n",
+    "安装完成！\n\n浮窗位置：\n": "Done!\n\nOverlay:\n",
+    "\\n桌面快捷方式：\\n": "\nDesktop shortcut:\n",
+    "\n桌面快捷方式：\n": "\nDesktop shortcut:\n",
+    "\\n\\n现在打开游戏，进对局后浮窗会自动贴上去。":
+        "\n\nNow start the game; the overlay will attach automatically.",
+    "\n\n现在打开游戏，进对局后浮窗会自动贴上去。":
+        "\n\nNow start the game; the overlay will attach automatically.",
+    "请先选择游戏目录。": "Please choose the game folder first.",
+}
+
+
+def TR(s):
+    return EN.get(s, s) if LANG == "en" else s
+
+
+if LANG == "en":
+    _Label, _Button, _Check = tk.Label, tk.Button, tk.Checkbutton
+
+    def _mk(widget):
+        def make(*a, **kw):
+            if isinstance(kw.get("text"), str):
+                kw["text"] = TR(kw["text"])
+            return widget(*a, **kw)
+        return make
+
+    tk.Label, tk.Button, tk.Checkbutton = _mk(_Label), _mk(_Button), _mk(_Check)
+    _info, _err, _warn = messagebox.showinfo, messagebox.showerror, messagebox.showwarning
+
+    def _wrap(fn):
+        def g(title, message, **kw):
+            return fn(TR(title), TR(message), **kw)
+        return g
+
+    messagebox.showinfo, messagebox.showerror, messagebox.showwarning = _wrap(_info), _wrap(_err), _wrap(_warn)
+
+APP_TITLE = TR("酒诡助手 安装程序")
+APP_VERSION = "v1.7.0"
 GAME_EXE = "PUKEY_GODDESS_SHOT_TRICK-Win64-Shipping.exe"
 GAME_SUB = os.path.join("PUKEY_GODDESS_SHOT_TRICK", "PUKEY_GODDESS_SHOT_TRICK", "Binaries", "Win64")
 APP_FOLDER = "PukeyOverlay"
@@ -142,7 +225,7 @@ def save_install_record(game_win, app_dir):
 def install(game_win, app_dir=None, make_lnk=True, launch=True, log=print):
     game_win = os.path.normpath((game_win or "").strip().strip('"'))
     if not os.path.exists(os.path.join(game_win, GAME_EXE)):
-        raise RuntimeError("这个目录里没有找到游戏主程序：\n" + os.path.join(game_win, GAME_EXE))
+        raise RuntimeError(TR("这个目录里没有找到游戏主程序：\n") + os.path.join(game_win, GAME_EXE))
     try:
         out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq " + GAME_EXE],
                              capture_output=True, text=True).stdout
@@ -189,10 +272,13 @@ def install(game_win, app_dir=None, make_lnk=True, launch=True, log=print):
         f.write("PukeyBridge : 1\n")
 
     # 3. 浮窗放到用户选定目录
-    log("安装浮窗程序到：" + app_dir)
+    log(TR("安装浮窗程序到：") + app_dir)
     os.makedirs(app_dir, exist_ok=True)
     app_exe = os.path.join(app_dir, "PukeyOverlay.exe")
     shutil.copy2(os.path.join(payload, "PukeyOverlay.exe"), app_exe)
+    lang_src = os.path.join(payload, "lang")
+    if os.path.isdir(lang_src):
+        shutil.copytree(lang_src, os.path.join(app_dir, "lang"), dirs_exist_ok=True)
     if not is_writable(app_dir):
         log("⚠ 这个目录不可写：浮窗能运行，但拖动位置等设置无法保存，建议换到文档/桌面下。")
 
@@ -227,7 +313,7 @@ class Setup(tk.Tk):
         rec_game, rec_app = load_install_record()
         start_game = rec_game or detect_game_win()
 
-        tk.Label(self, text="酒诡助手 PukeyOverlay " + APP_VERSION, bg=BG, fg=FG, font=FONT_B).pack(anchor="w", padx=18, pady=(14, 2))
+        tk.Label(self, text=TR("酒诡助手 PukeyOverlay") + " " + APP_VERSION, bg=BG, fg=FG, font=FONT_B).pack(anchor="w", padx=18, pady=(14, 2))
         tk.Label(self, text="一键安装 UE4SS + PukeyBridge；浮窗放哪里由你决定。更新时重新运行即可覆盖。",
                  bg=BG, fg=DIM, font=FONT_S).pack(anchor="w", padx=18)
 
@@ -286,6 +372,7 @@ class Setup(tk.Tk):
         self.write("提示：安装时请先关闭游戏；装好后从 Steam 正常启动游戏，再点桌面 PukeyOverlay 快捷方式。")
 
     def write(self, msg):
+        msg = TR(msg)
         self.log.configure(state="normal")
         self.log.insert("end", msg + "\n")
         self.log.see("end")
@@ -319,15 +406,15 @@ class Setup(tk.Tk):
         self.btn.configure(state="disabled")
         try:
             app_exe, lnk = install(path, app, bool(self.var_lnk.get()), bool(self.var_launch.get()), self.write)
-            msg = "安装完成！\n\n浮窗位置：\n{}\n".format(app_exe)
+            msg = TR("安装完成！\n\n浮窗位置：\n{}\n").format(app_exe)
             if lnk:
-                msg += "\n桌面快捷方式：\n{}".format(lnk)
-            msg += "\n\n现在打开游戏，进对局后浮窗会自动贴上去。"
+                msg += TR("\n桌面快捷方式：\n{}").format(lnk)
+            msg += TR("\n\n现在打开游戏，进对局后浮窗会自动贴上去。")
             messagebox.showinfo(APP_TITLE, msg)
         except PermissionError:
             messagebox.showerror(APP_TITLE, "没有写入权限。请右键本程序 →「以管理员身份运行」后重试。")
         except Exception as e:
-            messagebox.showerror(APP_TITLE, "安装失败：\n{}".format(e))
+            messagebox.showerror(APP_TITLE, TR("安装失败：\n") + str(e))
         finally:
             self.btn.configure(state="normal")
 

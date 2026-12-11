@@ -50,6 +50,17 @@
 
 ![English UI](screenshots/en_ui.png)
 
+### 多语言 / Localization
+
+- 浮窗内置中文/英文，并支持**社区语言包**：
+  - 游戏是中文 → 中文；其他语言 → 有 `lang/<代码>.json` 就用它，没有就回退英文；
+- 语言包放在浮窗同目录的 `lang/` 文件夹，格式与模板见 `LOCALIZATION.md` 和 `lang/en.json`；
+- 安装器 `PukeySetup.exe` 中/英双语（按系统语言自动选择）；
+- 欢迎提 PR 添加你所在语言的翻译。
+
+![English setup](screenshots/setup_en.png)
+
+
 窗口默认吸附在游戏窗口**右边缘外侧**；如果屏幕放不下，会贴到游戏窗口**内侧右边**。
 拖动后位置保存在 `overlay_config.json`，删除该文件即可恢复默认吸附位置。
 

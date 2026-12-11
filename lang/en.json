@@ -1,0 +1,322 @@
+{
+  "code": "en",
+  "name": "English",
+  "strings": {
+    "选杯": "Glasses",
+    "选酒组合": "Lock-in",
+    "改规则": "Rule change",
+    "探索/剧情": "Explore / Story",
+    "等待": "Waiting",
+    "你": "You",
+    "恶魔": "Femme",
+    "手牌建议": "Hand advice",
+    "弃": "Discard",
+    "留": "Keep",
+    "可弃": "Can discard",
+    "左": "Left",
+    "中": "Middle",
+    "右": "Right",
+    "开": "On",
+    "关（随机模式）": "Off (Random)",
+    "（爆醉！）": " (BUST!)",
+    "度数未知": "ABV hidden",
+    "酒杯（真实度数 / 喝下结果）": "Glasses (true ABV / outcome)",
+    "酒杯（随机模式：位置未知）": "Glasses (Random mode: positions hidden)",
+    "选杯（点酒杯）": "Pick a glass",
+    "当前不在对局中（酒吧探索 / 剧情过场）": "Not in a match (bar / story)",
+    "浮窗已给真值；仅作「未开封酒杯」前置或叠卡用": "The overlay shows true values; only for face-down setups or stacking",
+    "可选：两杯都低，窗口安全": "Optional: both other glasses are low, safe window",
+    "慎用：可能连喝两杯，注意上限": "Careful: may drink two glasses; watch your max",
+    "推荐：接近上限，降醉意保命（上限会永久-3）": "Recommended: near max, cool down to survive (max -3 forever)",
+    "暂不需要，可留着应急": "Not needed now; keep for emergencies",
+    "推荐：把醉意甩给她，可能直接超醉": "Recommended: dump your intoxication on her, likely Overkill",
+    "斩杀或保命用": "For finishing or saving yourself",
+    "推荐：这轮必爆，直接跳过饮酒": "Recommended: this round busts you, skip the drink",
+    "危险轮保命用": "For surviving dangerous rounds",
+    "赌狗卡：变水或烈酒，配合浮窗真值决定": "Gamble card: Water or Hellspirytus; decide with true values",
+    "酒杯组合不理想时重抽": "Reroll when the combo is bad",
+    "干扰选杯 / 逼对手多喝": "Disrupt glass picks / force her to drink more",
+    "强化卡（被动）": "Passive upgrade",
+    "自我亵渎：本局用满 3 次冷静（上限会永久 -3×3）": "Self-Pollution: use Cool Off 3 times this match (max -3×3 permanently)",
+    "必留：用来把醉意甩给她，做超醉 / 女神碎片收尾": "Keep: dump intoxication on her for Overkill / Goddess Fragment",
+    "可先囤自己的醉意，再用呕吐之吻一次性甩给她": "Bank your intoxication, then dump it with Pukey Kiss",
+    "这条路线要输：不建议用（会救你或转移醉意）": "This route wants a loss: don't use (it saves you or moves intoxication)",
+    "效果未收录": "Effect not catalogued",
+    "规则效果见游戏内说明": "See the in-game description",
+    "钥匙": "Keys",
+    "画作": "Paintings",
+    "结局": "Endings",
+    "金币": "Coins",
+    "目标": "Goal",
+    "度数透视": "ABV peek",
+    "语言": "Language",
+    "酒诡助手": "PukeyOverlay"
+  },
+  "cards": {
+    "1": {
+      "name": "Check",
+      "desc": "Reveals the contents of a glass."
+    },
+    "2": {
+      "name": "Double-Fist",
+      "desc": "Pick two glasses to drink."
+    },
+    "3": {
+      "name": "Cool Off",
+      "desc": "Intoxication -8, max intoxication permanently -3."
+    },
+    "4": {
+      "name": "Demon's Blessing",
+      "desc": "Doubles one glass's ABV."
+    },
+    "5": {
+      "name": "Bell of Confusion",
+      "desc": "Makes Femme drink two glasses."
+    },
+    "6": {
+      "name": "Breakthrough",
+      "desc": "Smashes a glass so you skip this round's drink."
+    },
+    "7": {
+      "name": "Doping",
+      "desc": "Gain Demon's Liver, reducing intoxication gain."
+    },
+    "8": {
+      "name": "Heaven or Hell",
+      "desc": "Coin flip: turn a glass into Water or Hellspirytus."
+    },
+    "9": {
+      "name": "Pukey Kiss",
+      "desc": "Transfers your intoxication to Femme."
+    },
+    "10": {
+      "name": "Resetting Shot",
+      "desc": "Replaces your hand with random cards."
+    },
+    "101": {
+      "name": "Demon's Liver Lv. 1",
+      "desc": "Passive: reduces intoxication gain."
+    },
+    "102": {
+      "name": "Demon's Liver Lv. 2",
+      "desc": "Passive: reduces intoxication gain."
+    },
+    "103": {
+      "name": "Demon's Liver Lv. 3",
+      "desc": "Passive: reduces intoxication gain."
+    },
+    "104": {
+      "name": "Demon's Liver MAX",
+      "desc": "Passive: reduces intoxication gain."
+    },
+    "201": {
+      "name": "Bad Buzz Lv. 1",
+      "desc": "Bad card: drinks raise your intoxication more."
+    },
+    "202": {
+      "name": "Bad Buzz Lv. 2",
+      "desc": "Bad card: drinks raise your intoxication more."
+    },
+    "203": {
+      "name": "Bad Buzz Lv. 3",
+      "desc": "Bad card: drinks raise your intoxication more."
+    },
+    "204": {
+      "name": "Bad Buzz MAX",
+      "desc": "Bad card: drinks raise your intoxication more."
+    }
+  },
+  "rules": {
+    "双倍": {
+      "name": "Double",
+      "desc": "ABV ×2 and coins ×2; Femme's next rule comes faster."
+    },
+    "三倍": {
+      "name": "Triple",
+      "desc": "ABV ×3 and coins ×3; Femme's next rule comes next turn."
+    },
+    "酒后水": {
+      "name": "Water Chaser",
+      "desc": "Adds Water (ABV -3) to the drink options."
+    },
+    "地狱烈酒": {
+      "name": "Hellspirytus",
+      "desc": "Adds Hellspirytus (ABV 9) to the drink options."
+    },
+    "阿斯塔奎拉": {
+      "name": "Astaquila",
+      "desc": "Halves Femme's intoxication and adds Astaquila with that ABV."
+    },
+    "混沌诡计": {
+      "name": "Chaos Trick",
+      "desc": "Turns every card in your hand into a random card."
+    },
+    "殊死一搏": {
+      "name": "Sudden Death",
+      "desc": "Only drinks with ABV 5+ can be offered."
+    },
+    "脑雾": {
+      "name": "Brain Fog",
+      "desc": "Your cards need 20 more intoxication to use."
+    },
+    "末日": {
+      "name": "Armageddon",
+      "desc": "Only Water (-3) and Hellspirytus (9) can be offered."
+    },
+    "限制": {
+      "name": "Limit",
+      "desc": "You can only use one randomly chosen card type this turn."
+    },
+    "恶魔法令": {
+      "name": "Demon's Decree",
+      "desc": "Femme's drinks lower her intoxication instead of raising it."
+    },
+    "终杯宣告": {
+      "name": "Last Call",
+      "desc": "Femme can only be beaten by Overkill; smaller wins reset her to max-6."
+    },
+    "宿醉": {
+      "name": "Hangover",
+      "desc": "A random card in your hand becomes Bad Buzz."
+    },
+    "梵的祝福": {
+      "name": "Femme's Blessing",
+      "desc": "Your max intoxication -10 unless your drink is stronger than Femme's."
+    },
+    "诡计税": {
+      "name": "Trick Tax",
+      "desc": "Using Drunken Deception cards costs coins."
+    }
+  },
+  "endings": {
+    "perdition": {
+      "name": "Perdition",
+      "type": "Bad",
+      "hint": "Burn all candles, then lose one more match",
+      "steps": [
+        "Drop LP to 0",
+        "Lose one more drinking match"
+      ]
+    },
+    "lussuria": {
+      "name": "Lussuria",
+      "type": "Bad",
+      "hint": "After Level 3, enter her room the 3rd time (2nd is safe)",
+      "steps": [
+        "Win by Overkill to unlock the room",
+        "1st visit: Lust upgrade + Goddess Fragment prerequisite",
+        "3rd visit triggers the ending (don't over-enter)"
+      ]
+    },
+    "cocytus": {
+      "name": "Cocytus",
+      "type": "Bad",
+      "hint": "3 Cursed Souls + Silver Key + Golden Key → choose to open the door",
+      "steps": [
+        "After losing duels, take 3 Cursed Souls from the restroom mirror",
+        "Hold Silver Key + Golden Key",
+        "Choose \"Open the door\""
+      ]
+    },
+    "darling_died": {
+      "name": "Darling Died",
+      "type": "Bad",
+      "hint": "Lose by Overkill, then take the stairs (50%/5%)",
+      "steps": [
+        "With a candle left, push yourself 10+ over your max and lose",
+        "After waking in the restroom, take the stairs"
+      ]
+    },
+    "self_pollution": {
+      "name": "Self-Pollution",
+      "type": "Bad",
+      "hint": "Use Cool Off 3 times in one match",
+      "steps": [
+        "Use Cool Off 3 times in a single match",
+        "Let your character fall first"
+      ]
+    },
+    "pandora": {
+      "name": "Pandora's Box",
+      "type": "Bad",
+      "hint": "View three paintings in order: Femme's room → restroom → by the armor",
+      "steps": [
+        "Inspect the painting in Femme's room on your first visit",
+        "Inspect the restroom painting",
+        "Inspect the painting beside the armor in the bar"
+      ]
+    },
+    "hell_within": {
+      "name": "Behold, Hell Is Within You",
+      "type": "Bad",
+      "hint": "Fail the Close Hell route",
+      "steps": [
+        "Choose \"Close Hell\" without the Goddess Fragment",
+        "Or, with the fragment, choose \"Fear the pain of reality\" in the memory"
+      ]
+    },
+    "stars": {
+      "name": "Riveder le Stelle",
+      "type": "True?",
+      "hint": "Silver + Golden Key, Cursed Souls < 3 → choose to open the door",
+      "steps": [
+        "Hold Silver Key + Golden Key",
+        "Have fewer than 3 Cursed Souls",
+        "Choose \"Open the door\""
+      ]
+    },
+    "goddess": {
+      "name": "Goddess Regained",
+      "type": "True",
+      "hint": "All 3 keys → Close Hell → Swallow the pain → Close again",
+      "steps": [
+        "Collect Silver Key / Golden Key / Goddess Fragment",
+        "Choose \"Close Hell\" and endure the memory (swallow the pain)",
+        "Win the final match, then choose \"Close Hell\" again"
+      ]
+    },
+    "paradise": {
+      "name": "Paradise Lost",
+      "type": "Happy",
+      "hint": "At the same final choice, pick \"Keep toasting\"",
+      "steps": [
+        "Hold all 3 keys",
+        "At the final choice, pick \"Keep toasting\""
+      ]
+    },
+    "toast": {
+      "name": "A Toast to Hell",
+      "type": "Happy",
+      "hint": "After Paradise Lost, clear \"99 Showdowns in Hell\"",
+      "steps": [
+        "Unlock Paradise Lost first",
+        "Enter \"99 Showdowns in Hell\" from the title",
+        "Clear that mode"
+      ]
+    }
+  },
+  "drinks": {
+    "路西法苦艾酒": "Lucifabsinthe",
+    "贝尔芬格蜂蜜酒": "Belphemead",
+    "阿斯莫德杏仁酒": "Asmoretto",
+    "玛门君度": "Mammotreau",
+    "撒旦伏特加": "Satavodka",
+    "利维坦阿夸维特": "Leviavit",
+    "别西卜波本": "Beelzebourbon",
+    "地狱之口": "Hellmouth",
+    "地狱龙舌兰": "Hellquila",
+    "地狱烈酒": "Hellspirytus",
+    "水": "Water",
+    "阿斯塔奎拉": "Astaquila",
+    "地狱味美思": "Hellmouth"
+  },
+  "souls": {
+    "傲慢之魂Ⅰ": "Pride Soul I",
+    "怠惰之魂Ⅰ": "Sloth Soul I",
+    "色欲之魂Ⅰ": "Lust Soul I",
+    "贪婪之魂Ⅰ": "Greed Soul I",
+    "愤怒之魂Ⅰ": "Wrath Soul I",
+    "嫉妒之魂Ⅰ": "Envy Soul I",
+    "暴食之魂Ⅰ": "Gluttony Soul I"
+  }
+}

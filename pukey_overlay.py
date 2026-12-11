@@ -32,7 +32,7 @@ STATE_PATH = os.path.join(tempfile.gettempdir(), "pukey_overlay_state.json")
 BASE_DIR = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
 CONFIG_PATH = os.path.join(BASE_DIR, "overlay_config.json")
 GAME_PROCESS = "PUKEY_GODDESS_SHOT_TRICK-Win64-Shipping.exe"
-VERSION = "v1.6.0"
+VERSION = "v1.7.0"
 WIDTH = 392
 MIN_WIDTH = 260
 MAX_WIDTH = 560
@@ -59,7 +59,17 @@ BAD = "#ff5566"
 BUST_ON_EQUAL = True       # 醉意 + 度数 >= 上限 即爆醉（本作规则）
 
 # ------------------------------------------------------------------ 语言
-LANG = "zh"
+LANG = "zh"                 # 生效语言：zh / en / 外部语言文件代码
+LANG_STRINGS = {}
+LANG_CARDS = {}
+LANG_RULES = {}
+LANG_ENDINGS = {}
+LANG_DRINKS = {}
+LANG_SOULS = {}
+LANG_NAME = {"zh": "中文", "en": "English"}
+LANG_DIR = os.path.join(BASE_DIR, "lang")
+LANG_DETECT = {}
+_DETECT_CACHE = {}
 
 EN_MAP = {
     "选杯": "Glasses",
@@ -114,25 +124,147 @@ EN_MAP = {
 }
 
 
+def normalize_lang(code):
+    c = str(code or "").strip().replace("_", "-")
+    low = c.lower()
+    if low.startswith("zh"):
+        return "zh"
+    if low.startswith("en"):
+        return "en"
+    return c
+
+
+def available_langs():
+    out = ["zh", "en"]
+    try:
+        for fn in sorted(os.listdir(LANG_DIR)):
+            if fn.lower().endswith(".json"):
+                code = normalize_lang(fn[:-5])
+                if code and code not in out:
+                    out.append(code)
+    except Exception:
+        pass
+    return out
+
+
+def lang_display_name(code):
+    return LANG_NAME.get(code, code)
+
+
+def lang_file_path(code):
+    for cand in (code, code.split("-")[0]):
+        p = os.path.join(LANG_DIR, cand + ".json")
+        if os.path.exists(p):
+            return p
+    return ""
+
+
+def lang_detect_strings(code):
+    """语言文件里可选的 detect 列表：用游戏内卡/酒名判断当前语言"""
+    if code in _DETECT_CACHE:
+        return _DETECT_CACHE[code]
+    out = []
+    p = lang_file_path(code)
+    if p:
+        try:
+            with open(p, "r", encoding="utf-8-sig") as f:
+                data = json.load(f) or {}
+            det = data.get("detect")
+            if isinstance(det, list):
+                out = [str(x) for x in det if x]
+        except Exception:
+            out = []
+    _DETECT_CACHE[code] = out
+    return out
+
+
+def detect_lang_from_state(d):
+    if not d:
+        return ""
+    names = set()
+    for key in ("cards", "glasses", "bottles"):
+        for item in (d.get(key) or []):
+            if isinstance(item, dict) and item.get("name"):
+                names.add(item["name"])
+    if not names:
+        return ""
+    for code in available_langs()[2:]:
+        det = lang_detect_strings(code)
+        if det and any(x in names for x in det):
+            return code
+    return ""
+
+
+def load_lang(code):
+    """加载语言：zh 内置中文，en 内置英文，其它读 lang/<code>.json（缺失回退英文）"""
+    global LANG, LANG_STRINGS, LANG_CARDS, LANG_RULES, LANG_ENDINGS, LANG_DRINKS, LANG_SOULS
+    code = normalize_lang(code) or "zh"
+    if code not in ("zh", "en") and not lang_file_path(code):
+        code = "en"
+    LANG = code
+    LANG_STRINGS, LANG_CARDS, LANG_RULES, LANG_ENDINGS, LANG_DRINKS, LANG_SOULS = {}, {}, {}, {}, {}, {}
+    if code in ("zh", "en"):
+        return
+    try:
+        with open(lang_file_path(code), "r", encoding="utf-8-sig") as f:
+            data = json.load(f) or {}
+    except Exception:
+        data = {}
+    LANG_STRINGS = data.get("strings") or {}
+    LANG_CARDS = data.get("cards") or {}
+    LANG_RULES = data.get("rules") or {}
+    LANG_ENDINGS = data.get("endings") or {}
+    LANG_DRINKS = data.get("drinks") or {}
+    LANG_SOULS = data.get("souls") or {}
+    if isinstance(data.get("name"), str):
+        LANG_NAME[code] = data["name"]
+
+
 def T(zh, en):
-    return en if LANG == "en" else zh
+    if LANG == "zh":
+        return zh
+    if LANG == "en":
+        return en
+    return LANG_STRINGS.get(zh, en)
 
 
 POS_EN = {"左": "Left", "中": "Middle", "右": "Right"}
 
 
 def pos_txt(p):
-    return POS_EN.get(p, p) if LANG == "en" else p
+    if LANG == "zh":
+        return p
+    if LANG == "en":
+        return POS_EN.get(p, p)
+    return LANG_STRINGS.get(p, POS_EN.get(p, p))
 
 
 def drink_txt(n):
+    if LANG == "zh":
+        return n
     if LANG == "en":
         return DRINK_CN2EN.get(n, n)
-    return n
+    return LANG_DRINKS.get(n, DRINK_CN2EN.get(n, n))
+
+
+CARD_ID_BY_ZH = None
 
 
 def card_txt(n):
-    return CARD_ZH2EN.get(n, n) if LANG == "en" else n
+    global CARD_ID_BY_ZH
+    if LANG == "zh":
+        return n
+    if LANG == "en":
+        return CARD_ZH2EN.get(n, n)
+    if CARD_ID_BY_ZH is None:
+        CARD_ID_BY_ZH = {v[0]: k for k, v in CARD_INFO.items()}
+    cid = CARD_ID_BY_ZH.get(n)
+    ent = LANG_CARDS.get(str(cid)) if cid is not None else None
+    if isinstance(ent, dict) and ent.get("name"):
+        return ent["name"]
+    if isinstance(ent, list) and ent:
+        return ent[0]
+    return CARD_ZH2EN.get(n, n)
 
 
 SOUL_EN = {
@@ -144,18 +276,73 @@ SOUL_EN = {
 
 
 def soul_txt(s):
+    if LANG == "zh":
+        return s
     if LANG == "en":
         return SOUL_EN.get(s, s)
-    return s
+    return LANG_SOULS.get(s, SOUL_EN.get(s, s))
+
+
+def card_info(cid, fallback=None):
+    ent = CARD_INFO.get(cid)
+    if LANG == "zh":
+        if ent:
+            return ent[0], ent[1]
+        return fallback or f"#{cid}", T("效果未收录", "Effect not catalogued")
+    if LANG == "en":
+        if ent:
+            return ent[2], ent[3]
+        return fallback or f"#{cid}", "Effect not catalogued"
+    lc = LANG_CARDS.get(str(cid))
+    if isinstance(lc, dict):
+        return (lc.get("name") or (ent[2] if ent else fallback or f"#{cid}"),
+                lc.get("desc") or (ent[3] if ent else ""))
+    if isinstance(lc, list) and len(lc) >= 2:
+        return lc[0], lc[1]
+    if ent:
+        return ent[2], ent[3]
+    return fallback or f"#{cid}", "Effect not catalogued"
+
+
+def ending_view(goal):
+    """某个结局在当前语言下的 name/type/hint/steps"""
+    if LANG == "zh":
+        return {"name": goal["name"], "type": goal["type"], "hint": goal["hint"],
+                "steps": goal.get("steps", [])}
+    base = dict(ENDING_EN.get(goal["key"], {}))
+    if LANG != "en":
+        extra = LANG_ENDINGS.get(goal["key"])
+        if isinstance(extra, dict):
+            base.update(extra)
+    return base
+
+
+def rule_view(rule):
+    """某个梵诡在当前语言下的 (name, desc)"""
+    if rule is None:
+        return None, T("规则未收录，请以游戏内说明为准", "Rule not catalogued; see the in-game description")
+    if LANG == "zh":
+        return rule["name"], rule["desc"]
+    en = RULE_EN.get(rule["name"], (rule["name"], rule["desc"]))
+    if LANG == "en":
+        return en
+    lr = LANG_RULES.get(rule["name"])
+    if isinstance(lr, dict):
+        return lr.get("name") or en[0], lr.get("desc") or en[1]
+    if isinstance(lr, list) and len(lr) >= 2:
+        return lr[0], lr[1]
+    return en
 
 
 def tr(s):
-    if LANG != "en":
+    if LANG == "zh":
         return s
-    return EN_MAP.get(s, s)
+    if LANG == "en":
+        return EN_MAP.get(s, s)
+    return LANG_STRINGS.get(s, EN_MAP.get(s, s))
 
 
-def detect_english_game():
+def detect_game_lang():
     try:
         hwnd = find_game_window()
         if hwnd:
@@ -163,30 +350,38 @@ def detect_english_game():
             user32.GetWindowTextW(wt.HWND(hwnd), buf, 256)
             title = buf.value
             if "Drunken" in title:
-                return True
+                return "en"
             if "酒" in title:
-                return False
+                return "zh"
     except Exception:
         pass
     try:
         import locale
         code = (locale.getdefaultlocale()[0] or "").lower()
-        if code:
-            return not code.startswith("zh")
+        return "zh" if code.startswith("zh") else "en"
     except Exception:
-        pass
-    return False
+        return "zh"
+
+
+def choose_lang(cfg_lang, game_lang=None, state=None):
+    """用户设置优先；auto 时按游戏语言：中文→中文，其它→有语言文件用它，否则英文"""
+    if cfg_lang and cfg_lang not in ("auto", ""):
+        return normalize_lang(cfg_lang)
+    code = normalize_lang(game_lang) or ""
+    if not code:
+        code = detect_lang_from_state(state) or detect_game_lang()
+    if code == "zh":
+        return "zh"
+    if code == "en":
+        return "en"
+    if lang_file_path(code):
+        return code
+    return "en"
 
 
 def init_lang(cfg):
-    global LANG
-    mode = (cfg or {}).get("lang")
-    if mode == "en":
-        LANG = "en"
-    elif mode == "zh":
-        LANG = "zh"
-    else:
-        LANG = "en" if detect_english_game() else "zh"
+    load_lang(choose_lang((cfg or {}).get("lang")))
+
 
 
 CARD_INFO = {
@@ -461,12 +656,8 @@ def _rule_detail(d, mode, offer):
             elif avg <= 35:
                 sev -= 10
     sev = max(0, min(100, sev))
-    if LANG == "en" and rule and rule["name"] in RULE_EN:
-        name, desc = RULE_EN[rule["name"]]
-    else:
-        name = raw_name
-        desc = rule["desc"] if rule else T("规则未收录，请以游戏内说明为准",
-                                          "Rule not catalogued; see the in-game description")
+    lname, desc = rule_view(rule)
+    name = raw_name if rule is None else lname
     return {"name": name, "desc": desc, "severity": sev, "known": rule is not None}
 
 
@@ -650,7 +841,7 @@ def load_config():
         if isinstance(rv, bool):
             cfg["reveal"] = rv
         lg = data.get("lang")
-        if isinstance(lg, str) and lg in ("auto", "zh", "en"):
+        if isinstance(lg, str) and 0 < len(lg) <= 20 and all(ch.isalnum() or ch in "-_" for ch in lg):
             cfg["lang"] = lg
     except Exception:
         pass
@@ -894,12 +1085,13 @@ def build_advice(d, goal=None, reveal=True):
 
     # ---- 改规则
     if pending_rule:
-        name = pending_rule.get("name") or "?"
-        if LANG == "en":
-            name = RULE_EN.get(name, (name, ""))[0]
-            desc = FAMRULE_INFO_EN.get(pending_rule.get("name"), "See the in-game description")
+        raw = pending_rule.get("name") or "?"
+        rule = match_rule(raw)
+        if rule:
+            name, desc = rule_view(rule)
         else:
-            desc = FAMRULE_INFO.get(pending_rule.get("name"), T("规则效果见游戏内说明", "See the in-game description"))
+            name = raw
+            desc = T("规则效果见游戏内说明", "See the in-game description")
         out["summary"] = T(
             f"恶魔提出改规则：{name}（{desc}）。左侧「更改」花金币重摇，右侧「接受」直接生效",
             f"Rule change: {name} ({desc}). \"Change\" rerolls for coins; \"Accept\" applies it.")
@@ -936,16 +1128,7 @@ def build_advice(d, goal=None, reveal=True):
     for c in cards:
         cid = c.get("id")
         usable = card_usable(c, p)
-        ent = CARD_INFO.get(cid)
-        if ent is None:
-            name = c.get("name") or f"#{cid}"
-            desc = T("效果未收录", "Effect not catalogued")
-        elif LANG == "en":
-            name, desc = ent[2], ent[3]
-        else:
-            name, desc = ent[0], ent[1]
-            if c.get("name"):
-                name = c["name"]
+        name, desc = card_info(cid, c.get("name"))
         hint = ""
         need = c.get("req")
         if cid == 1:
@@ -1167,7 +1350,7 @@ class Overlay:
             return ("Keys Silver" + ("✓" if has("silver") else "✗")
                     + " Gold" + ("✓" if has("gold") else "✗")
                     + " Fragment" + ("✓" if has("fragment", "goddess", "piece") else "✗")) \
-                if LANG == "en" else ("钥匙 银" + ("✓" if has("silver") else "✗")
+                if LANG != "zh" else ("钥匙 银" + ("✓" if has("silver") else "✗")
                                       + " 金" + ("✓" if has("gold") else "✗")
                                       + " 碎片" + ("✓" if has("fragment", "goddess", "piece") else "✗"))
         return T(f"钥匙 {len(keys)} 件", f"Keys {len(keys)}")
@@ -1191,10 +1374,15 @@ class Overlay:
         self.last_sig = None
 
     def toggle_lang(self):
-        global LANG
-        LANG = "en" if LANG == "zh" else "zh"
-        self.lang_mode = LANG
-        self.cfg["lang"] = LANG
+        langs = available_langs()
+        try:
+            idx = langs.index(LANG)
+        except ValueError:
+            idx = -1
+        code = langs[(idx + 1) % len(langs)]
+        load_lang(code)
+        self.lang_mode = code
+        self.cfg["lang"] = code
         save_config(self.cfg)
         self.last_sig = None
 
@@ -1319,8 +1507,8 @@ class Overlay:
     def label(self, parent, text, font=None, fg=FG, bg=BG, **kw):
         if "wraplength" not in kw:
             kw["wraplength"] = max(120, self.width - 30)  # 宽度不够时自动换行，避免文字被裁掉
-        if LANG == "en" and isinstance(text, str):
-            text = EN_MAP.get(text, text)
+        if LANG != "zh" and isinstance(text, str):
+            text = tr(text)
         return tk.Label(parent, text=text, font=font or self.f_body, fg=fg, bg=bg,
                         anchor="w", justify="left", **kw)
 
@@ -1365,11 +1553,13 @@ class Overlay:
 
         # 目标结局（点击切换，右键反向）
         goal = self.current_goal()
-        gen = ENDING_EN.get(goal["key"], {}) if LANG == "en" else {}
+        gen = ending_view(goal)
+        gname = gen.get("name") or goal["name"]
+        gtype = gen.get("type") or goal["type"]
+        ghint = gen.get("hint") or goal["hint"]
+        gsteps = gen.get("steps") or goal.get("steps", [])
         grow = tk.Frame(o, bg=BG)
         grow.pack(fill="x", pady=(2, 0))
-        gname = gen.get("name") or goal["name"]
-        gtype = (gen.get("type") or goal["type"]) if LANG == "en" else goal["type"]
         glab = tk.Label(grow, text=T(f"目标：{gname}（{gtype}结局） ⇄",
                                      f"Goal: {gname} ({gtype} ending) ⇄"),
                         font=self.f_small, fg=WARN, bg=BG, anchor="w", cursor="hand2")
@@ -1377,7 +1567,7 @@ class Overlay:
         glab.bind("<Button-1>", lambda e: self.cycle_goal(1))
         glab.bind("<Button-3>", lambda e: self.cycle_goal(-1))
         self.label(grow, T("  左键/右键切换", "  Click / right-click"), self.f_small, "#6b4d5e", BG).pack(side="left")
-        self.label(o, "   " + (gen.get("hint") or goal["hint"]), self.f_small, DIM, BG).pack(fill="x")
+        self.label(o, "   " + ghint, self.f_small, DIM, BG).pack(fill="x")
 
         # 度数透视开关
         rrow = tk.Frame(o, bg=BG)
@@ -1392,7 +1582,7 @@ class Overlay:
         # 语言开关
         lrow = tk.Frame(o, bg=BG)
         lrow.pack(fill="x", pady=(1, 0))
-        ltxt = "English" if LANG == "en" else "中文"
+        ltxt = lang_display_name(LANG)
         llab = tk.Label(lrow, text=T(f"语言：{ltxt} ⇄", f"Language: {ltxt} ⇄"), font=self.f_small,
                         fg=DIM, bg=BG, anchor="w", cursor="hand2")
         llab.pack(side="left")
@@ -1417,7 +1607,7 @@ class Overlay:
         if adv["stage"] == "other" and not adv.get("pending_rule"):
             self.label(o, T("当前不在对局中（酒吧探索 / 剧情过场）",
                             "Not in a match (bar exploration / story)"), self.f_body, DIM, BG).pack(pady=(6, 4))
-            for step in (gen.get("steps") or goal.get("steps", []))[:4]:
+            for step in gsteps[:4]:
                 self.label(o, "  · " + step, self.f_small, DIM, BG).pack(fill="x")
             self.label(o, T("点上方目标可切换结局 · F9 隐藏 · Ctrl+F9 穿透 · Ctrl+F10 退出",
                             "Click the goal to switch · F9 hide · Ctrl+F9 click-through · Ctrl+F10 quit"),
@@ -1626,12 +1816,13 @@ class Overlay:
             pass
 
     def tick(self):
-        global LANG
-        if self.lang_mode == "auto" and time.time() - self._lang_check > 5.0:
+        if self.lang_mode == "auto" and time.time() - self._lang_check > 2.0:
             self._lang_check = time.time()
-            want = "en" if detect_english_game() else "zh"
+            d0 = load_state()
+            game_lang = (d0 or {}).get("game_lang") if d0 and d0.get("ok") else None
+            want = choose_lang("auto", game_lang, d0 if d0 and d0.get("ok") else None)
             if want != LANG:
-                LANG = want
+                load_lang(want)
                 self.last_sig = None
         self.hotkeys()
         if self.drag is None:

@@ -59,3 +59,11 @@ See `docs/i18n_glossary.md` for the full Chinese/English term table.
 - Endings are story spoilers — the goal row is optional.
 - Unofficial fan tool; not affiliated with Alliance Arts. Game assets belong to their owners.
 - MIT licensed.
+
+## Localization
+
+- Built-in Chinese and English; community language packs are supported.
+- Selection: Chinese game -> Chinese; English game -> English; other languages -> use `lang/<code>.json` if present, otherwise fall back to English.
+- Language files live in `lang/` next to `PukeyOverlay.exe`. Copy `lang/en.json` to `lang/<code>.json`, translate the values (keep the keys), set `"name"`.
+- Format and contribution guide: `docs/LOCALIZATION.md`.
+- The installer (`PukeySetup.exe`) is Chinese/English, chosen automatically from the system language.
