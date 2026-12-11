@@ -32,7 +32,7 @@ STATE_PATH = os.path.join(tempfile.gettempdir(), "pukey_overlay_state.json")
 BASE_DIR = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
 CONFIG_PATH = os.path.join(BASE_DIR, "overlay_config.json")
 GAME_PROCESS = "PUKEY_GODDESS_SHOT_TRICK-Win64-Shipping.exe"
-VERSION = "v1.5.0"
+VERSION = "v1.5.1"
 WIDTH = 392
 MIN_WIDTH = 260
 MAX_WIDTH = 560
@@ -559,6 +559,11 @@ def build_advice(d, goal=None, reveal=True):
                 score -= 60
             elif e["margin"] <= 3 and e["a"] >= 0:
                 score -= 15
+            # 度数相同/接近时优先拿卡：目标结局需要的卡 > 其他七宗罪专属卡 > 不返卡的酒
+            if e.get("want"):
+                score += 6.0
+            elif e.get("card"):
+                score += 2.0
             e["score"] = score
 
         if safe:
