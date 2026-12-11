@@ -33,6 +33,19 @@ BASE_DIR = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "froze
 CONFIG_PATH = os.path.join(BASE_DIR, "overlay_config.json")
 GAME_PROCESS = "PUKEY_GODDESS_SHOT_TRICK-Win64-Shipping.exe"
 WIDTH = 392
+MIN_WIDTH = 260
+MAX_WIDTH = 560
+
+
+def default_scale():
+    """按屏幕分辨率估算合适的默认缩放（1080p 约 0.8，1440p/4K 1.0）"""
+    try:
+        sw = user32.GetSystemMetrics(0)
+        sh = user32.GetSystemMetrics(1)
+        s = min(sw / 2560.0, sh / 1440.0)
+        return round(max(0.8, min(1.0, s)), 2)
+    except Exception:
+        return 1.0
 MARGIN = 12
 BG = "#140b13"
 BG2 = "#1e1019"
@@ -400,6 +413,9 @@ def load_config():
         goal = data.get("goal")
         if isinstance(goal, str):
             cfg["goal"] = goal
+        sc = data.get("scale")
+        if isinstance(sc, (int, float)):
+            cfg["scale"] = float(sc)
     except Exception:
         pass
     return cfg
@@ -775,11 +791,16 @@ class Overlay:
         self.cfg = load_config()
         self.offset = self.cfg.get("offset")   # 相对游戏窗口左上角的偏移 [dx, dy]
         self.goal_key = self.cfg.get("goal") or "goddess"
+        self.scale = float(self.cfg.get("scale") or default_scale())
+        self.scale = max(0.65, min(1.30, self.scale))
+        self.width = int(WIDTH * self.scale)
 
-        self.f_title = tkfont.Font(family="Microsoft YaHei UI", size=11, weight="bold")
-        self.f_body = tkfont.Font(family="Microsoft YaHei UI", size=10)
-        self.f_small = tkfont.Font(family="Microsoft YaHei UI", size=9)
-        self.f_big = tkfont.Font(family="Microsoft YaHei UI", size=13, weight="bold")
+        self.f_title = tkfont.Font(family="Microsoft YaHei UI", size=-int(15 * self.scale), weight="bold")
+        self.f_body = tkfont.Font(family="Microsoft YaHei UI", size=-int(14 * self.scale))
+        self.f_small = tkfont.Font(family="Microsoft YaHei UI", size=-int(12 * self.scale))
+        self.f_big = tkfont.Font(family="Microsoft YaHei UI", size=-int(18 * self.scale), weight="bold")
+        self.prev_bracket = False
+        self.prev_bracket2 = False
 
         self.outer = tk.Frame(self.root, bg=BG, padx=12, pady=10)
         self.outer.pack(fill="both", expand=True)
@@ -795,7 +816,7 @@ class Overlay:
         else:
             # 游戏还没开：先停在屏幕右上角等游戏
             sw = user32.GetSystemMetrics(0)
-            self.root.geometry(f"+{max(0, sw - WIDTH - 40)}+80")
+            self.root.geometry(f"+{max(0, sw - self.width - 40)}+80")
         self.tick()
 
     # ---------- window
@@ -838,6 +859,38 @@ class Overlay:
         save_config(self.cfg)
         self.last_sig = None
 
+    def apply_fonts(self):
+        u = self.scale
+        self.f_title.configure(size=-int(round(15 * u)))
+        self.f_body.configure(size=-int(round(14 * u)))
+        self.f_small.configure(size=-int(round(12 * u)))
+        self.f_big.configure(size=-int(round(18 * u)))
+
+    def set_scale(self, s):
+        s = max(0.65, min(1.30, round(s, 2)))
+        if abs(s - self.scale) < 0.001:
+            return
+        self.scale = s
+        self.width = int(WIDTH * s)
+        self.apply_fonts()
+        self.cfg["scale"] = s
+        save_config(self.cfg)
+        self.last_sig = None
+
+    def adjust_scale(self, delta):
+        self.set_scale(self.scale + delta)
+
+    def grip_start(self, e):
+        self._grip = (e.x_root, self.width)
+
+    def grip_move(self, e):
+        if getattr(self, "_grip", None):
+            self.width = max(MIN_WIDTH, min(MAX_WIDTH, self._grip[1] + (e.x_root - self._grip[0])))
+
+    def grip_end(self, e):
+        self._grip = None
+        self.set_scale(self.width / float(WIDTH))
+
     def game_hwnd(self):
         h = self._gwnd
         if h and user32.IsWindow(ctypes.c_void_p(h)):
@@ -849,7 +902,7 @@ class Overlay:
         if self.drag is not None:
             return
         hwnd = self.game_hwnd()
-        w = WIDTH
+        w = self.width
         if not hwnd:
             # 游戏没开：仍然按内容调整尺寸，位置保持不动
             self.outer.update_idletasks()
@@ -861,8 +914,15 @@ class Overlay:
         r = window_rect(hwnd)
         work = monitor_work_area(hwnd)
         self.outer.update_idletasks()
-        w = WIDTH
+        w = self.width
         h = max(60, self.outer.winfo_reqheight())
+        # 内容超出屏幕高度时自动缩一档（避免底部被裁掉）
+        if h > (work.bottom - work.top) - 50 and self.scale > 0.70:
+            now = time.time()
+            if now - getattr(self, "_last_fit", 0.0) > 1.2:
+                self._last_fit = now
+                self.set_scale(self.scale - 0.05)
+                return
         if self.offset is not None:
             x = r.left + self.offset[0]
             y = r.top + self.offset[1]
@@ -918,6 +978,8 @@ class Overlay:
             ch.destroy()
 
     def label(self, parent, text, font=None, fg=FG, bg=BG, **kw):
+        if "wraplength" not in kw:
+            kw["wraplength"] = max(120, self.width - 30)  # 宽度不够时自动换行，避免文字被裁掉
         return tk.Label(parent, text=text, font=font or self.f_body, fg=fg, bg=bg,
                         anchor="w", justify="left", **kw)
 
@@ -1103,7 +1165,13 @@ class Overlay:
                 if c["hint"]:
                     self.label(o, f"   {c['hint']}", self.f_small, WARN if usable else DIM, BG).pack(fill="x")
 
-        self.label(o, "拖动标题可移动 · F9 隐藏 · Ctrl+F9 穿透 · Ctrl+F10 退出", self.f_small, "#6b4d5e", BG).pack(fill="x", pady=(6, 0))
+        self.label(o, "拖动标题 · F9 隐藏 · Ctrl+F9 穿透 · Ctrl+F10 退出 · Ctrl+[ ] 缩放",
+                   self.f_small, "#6b4d5e", BG).pack(fill="x", pady=(6, 0))
+        grip = tk.Label(o, text="◢", font=self.f_small, fg=DIM, bg=BG, cursor="size_nw_se")
+        grip.pack(anchor="e")
+        grip.bind("<ButtonPress-1>", self.grip_start)
+        grip.bind("<B1-Motion>", self.grip_move)
+        grip.bind("<ButtonRelease-1>", self.grip_end)
 
     # ---------- loop
     def hotkeys(self):
@@ -1124,6 +1192,15 @@ class Overlay:
         if f10 and not self.prev_f10 and key_down(0x11):
             self.quit_app()
         self.prev_f10 = f10
+        # Ctrl+[ / Ctrl+]：缩小 / 放大浮窗（全局，位置和大小会记住）
+        br = key_down(0xDB)
+        if br and not self.prev_bracket and key_down(0x11):
+            self.adjust_scale(-0.05)
+        self.prev_bracket = br
+        pl = key_down(0xDD)
+        if pl and not self.prev_bracket2 and key_down(0x11):
+            self.adjust_scale(0.05)
+        self.prev_bracket2 = pl
 
     def quit_app(self):
         try:
@@ -1170,8 +1247,13 @@ class Overlay:
                         wdg.bind("<ButtonRelease-1>", self.drag_end)
                     self.label(self.outer, "等待游戏数据…\n请确认 UE4SS 插件已加载并进入游戏",
                                self.f_body, DIM, BG).pack(pady=18)
-                    self.label(self.outer, "拖动标题可移动 · F9 隐藏 · Ctrl+F9 穿透 · Ctrl+F10 退出",
+                    self.label(self.outer, "拖动标题 · F9 隐藏 · Ctrl+F9 穿透 · Ctrl+F10 退出 · Ctrl+[ ] 缩放",
                                self.f_small, "#6b4d5e", BG).pack(fill="x", pady=(12, 0))
+                    grip = tk.Label(self.outer, text="◢", font=self.f_small, fg=DIM, bg=BG, cursor="size_nw_se")
+                    grip.pack(anchor="e")
+                    grip.bind("<ButtonPress-1>", self.grip_start)
+                    grip.bind("<B1-Motion>", self.grip_move)
+                    grip.bind("<ButtonRelease-1>", self.grip_end)
                     self.place()
         self.root.after(200, self.tick)
 
