@@ -32,7 +32,7 @@ STATE_PATH = os.path.join(tempfile.gettempdir(), "pukey_overlay_state.json")
 BASE_DIR = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
 CONFIG_PATH = os.path.join(BASE_DIR, "overlay_config.json")
 GAME_PROCESS = "PUKEY_GODDESS_SHOT_TRICK-Win64-Shipping.exe"
-VERSION = "v1.5.1"
+VERSION = "v1.6.0"
 WIDTH = 392
 MIN_WIDTH = 260
 MAX_WIDTH = 560
@@ -58,26 +58,248 @@ WARN = "#ffc061"
 BAD = "#ff5566"
 BUST_ON_EQUAL = True       # 醉意 + 度数 >= 上限 即爆醉（本作规则）
 
+# ------------------------------------------------------------------ 语言
+LANG = "zh"
+
+EN_MAP = {
+    "选杯": "Glasses",
+    "选酒组合": "Lock-in",
+    "改规则": "Rule change",
+    "探索/剧情": "Explore / Story",
+    "等待": "Waiting",
+    "你": "You",
+    "恶魔": "Femme",
+    "手牌建议": "Hand advice",
+    "弃": "Discard",
+    "留": "Keep",
+    "可弃": "Can discard",
+    "左": "Left",
+    "中": "Middle",
+    "右": "Right",
+    "开": "On",
+    "关（随机模式）": "Off (Random)",
+    "（爆醉！）": " (BUST!)",
+    "度数未知": "ABV hidden",
+    "酒杯（真实度数 / 喝下结果）": "Glasses (true ABV / outcome)",
+    "酒杯（随机模式：位置未知）": "Glasses (Random mode: positions hidden)",
+    "选杯（点酒杯）": "Pick a glass",
+    "当前不在对局中（酒吧探索 / 剧情过场）": "Not in a match (bar / story)",
+    "浮窗已给真值；仅作「未开封酒杯」前置或叠卡用": "The overlay shows true values; only for face-down setups or stacking",
+    "可选：两杯都低，窗口安全": "Optional: both other glasses are low, safe window",
+    "慎用：可能连喝两杯，注意上限": "Careful: may drink two glasses; watch your max",
+    "推荐：接近上限，降醉意保命（上限会永久-3）": "Recommended: near max, cool down to survive (max -3 forever)",
+    "暂不需要，可留着应急": "Not needed now; keep for emergencies",
+    "推荐：把醉意甩给她，可能直接超醉": "Recommended: dump your intoxication on her, likely Overkill",
+    "斩杀或保命用": "For finishing or saving yourself",
+    "推荐：这轮必爆，直接跳过饮酒": "Recommended: this round busts you, skip the drink",
+    "危险轮保命用": "For surviving dangerous rounds",
+    "赌狗卡：变水或烈酒，配合浮窗真值决定": "Gamble card: Water or Hellspirytus; decide with true values",
+    "酒杯组合不理想时重抽": "Reroll when the combo is bad",
+    "干扰选杯 / 逼对手多喝": "Disrupt glass picks / force her to drink more",
+    "强化卡（被动）": "Passive upgrade",
+    "自我亵渎：本局用满 3 次冷静（上限会永久 -3×3）": "Self-Pollution: use Cool Off 3 times this match (max -3×3 permanently)",
+    "必留：用来把醉意甩给她，做超醉 / 女神碎片收尾": "Keep: dump intoxication on her for Overkill / Goddess Fragment",
+    "可先囤自己的醉意，再用呕吐之吻一次性甩给她": "Bank your intoxication, then dump it with Pukey Kiss",
+    "这条路线要输：不建议用（会救你或转移醉意）": "This route wants a loss: don't use (it saves you or moves intoxication)",
+    "效果未收录": "Effect not catalogued",
+    "规则效果见游戏内说明": "See the in-game description",
+    "钥匙": "Keys",
+    "画作": "Paintings",
+    "结局": "Endings",
+    "金币": "Coins",
+    "目标": "Goal",
+    "度数透视": "ABV peek",
+    "语言": "Language",
+    "酒诡助手": "PukeyOverlay",
+}
+
+
+def T(zh, en):
+    return en if LANG == "en" else zh
+
+
+POS_EN = {"左": "Left", "中": "Middle", "右": "Right"}
+
+
+def pos_txt(p):
+    return POS_EN.get(p, p) if LANG == "en" else p
+
+
+def drink_txt(n):
+    if LANG == "en":
+        return DRINK_CN2EN.get(n, n)
+    return n
+
+
+def card_txt(n):
+    return CARD_ZH2EN.get(n, n) if LANG == "en" else n
+
+
+SOUL_EN = {
+    "傲慢之魂Ⅰ": "Pride Soul I", "怠惰之魂Ⅰ": "Sloth Soul I",
+    "色欲之魂Ⅰ": "Lust Soul I", "贪婪之魂Ⅰ": "Greed Soul I",
+    "愤怒之魂Ⅰ": "Wrath Soul I", "嫉妒之魂Ⅰ": "Envy Soul I",
+    "暴食之魂Ⅰ": "Gluttony Soul I",
+}
+
+
+def soul_txt(s):
+    if LANG == "en":
+        return SOUL_EN.get(s, s)
+    return s
+
+
+def tr(s):
+    if LANG != "en":
+        return s
+    return EN_MAP.get(s, s)
+
+
+def detect_english_game():
+    try:
+        hwnd = find_game_window()
+        if hwnd:
+            buf = ctypes.create_unicode_buffer(256)
+            user32.GetWindowTextW(wt.HWND(hwnd), buf, 256)
+            title = buf.value
+            if "Drunken" in title:
+                return True
+            if "酒" in title:
+                return False
+    except Exception:
+        pass
+    try:
+        import locale
+        code = (locale.getdefaultlocale()[0] or "").lower()
+        if code:
+            return not code.startswith("zh")
+    except Exception:
+        pass
+    return False
+
+
+def init_lang(cfg):
+    global LANG
+    mode = (cfg or {}).get("lang")
+    if mode == "en":
+        LANG = "en"
+    elif mode == "zh":
+        LANG = "zh"
+    else:
+        LANG = "en" if detect_english_game() else "zh"
+
+
 CARD_INFO = {
-    1: ("查验", "辨认一只酒杯里酒的种类"),
-    2: ("双杯双饮", "选定 2 杯酒饮用"),
-    3: ("冷静", "醉意 -8，但醉意上限永久 -3"),
-    4: ("恶魔的祝福", "特殊强化卡"),
-    5: ("错乱之钟", "干涉选杯 / 逼对手多喝"),
-    6: ("碎杯破局", "打碎酒杯，跳过本轮饮酒"),
-    7: ("兴奋剂", "短时间强化"),
-    8: ("天堂地狱", "把一杯酒变成水或地狱烈酒"),
-    9: ("呕吐之吻", "把自身醉意转移给对方"),
-    10: ("重置一饮", "重抽本轮酒杯"),
-    101: ("恶魔之肝 Lv.1", "被动/强化"), 102: ("恶魔之肝 Lv.2", "被动/强化"),
-    103: ("恶魔之肝 Lv.3", "被动/强化"), 104: ("恶魔之肝 MAX", "被动/强化"),
-    201: ("烂醉 Lv.1", "被动/强化"), 202: ("烂醉 Lv.2", "被动/强化"),
-    203: ("烂醉 Lv.3", "被动/强化"), 204: ("烂醉 MAX", "被动/强化"),
+    1: ("查验", "辨认一只酒杯里酒的种类", "Check", "Reveals the contents of a glass."),
+    2: ("双杯双饮", "选定 2 杯酒饮用", "Double-Fist", "Pick two glasses to drink."),
+    3: ("冷静", "醉意 -8，但醉意上限永久 -3", "Cool Off", "Intoxication -8, max intoxication permanently -3."),
+    4: ("恶魔的祝福", "让一杯酒的度数翻倍", "Demon's Blessing", "Doubles one glass's ABV."),
+    5: ("错乱之钟", "让恶魔一次喝两杯", "Bell of Confusion", "Makes Femme drink two glasses."),
+    6: ("碎杯破局", "打碎酒杯，跳过本轮饮酒", "Breakthrough", "Smashes a glass so you skip this round's drink."),
+    7: ("兴奋剂", "获得恶魔之肝，降低醉意增长", "Doping", "Gain Demon's Liver, reducing intoxication gain."),
+    8: ("天堂地狱", "把一杯酒变成水或地狱烈酒", "Heaven or Hell", "Coin flip: turn a glass into Water or Hellspirytus."),
+    9: ("呕吐之吻", "把自身醉意转移给对方", "Pukey Kiss", "Transfers your intoxication to Femme."),
+    10: ("重置一饮", "把手牌换成随机新牌", "Resetting Shot", "Replaces your hand with random cards."),
+    101: ("恶魔之肝 Lv.1", "被动：降低醉意增长", "Demon's Liver Lv. 1", "Passive: reduces intoxication gain."),
+    102: ("恶魔之肝 Lv.2", "被动：降低醉意增长", "Demon's Liver Lv. 2", "Passive: reduces intoxication gain."),
+    103: ("恶魔之肝 Lv.3", "被动：降低醉意增长", "Demon's Liver Lv. 3", "Passive: reduces intoxication gain."),
+    104: ("恶魔之肝 MAX", "被动：降低醉意增长", "Demon's Liver MAX", "Passive: reduces intoxication gain."),
+    201: ("坏嗡嗡 Lv.1", "负面：喝酒时醉意增加更多", "Bad Buzz Lv. 1", "Bad card: drinks raise your intoxication more."),
+    202: ("坏嗡嗡 Lv.2", "负面：喝酒时醉意增加更多", "Bad Buzz Lv. 2", "Bad card: drinks raise your intoxication more."),
+    203: ("坏嗡嗡 Lv.3", "负面：喝酒时醉意增加更多", "Bad Buzz Lv. 3", "Bad card: drinks raise your intoxication more."),
+    204: ("坏嗡嗡 MAX", "负面：喝酒时醉意增加更多", "Bad Buzz MAX", "Bad card: drinks raise your intoxication more."),
 }
 
 FAMRULE_INFO = {
     "脑雾": "使用酒证卡所需醉酒度 +20",
     "双倍": "硬币增减倍率变化",
+}
+FAMRULE_INFO_EN = {
+    "脑雾": "Cards need 20 more intoxication to use",
+    "双倍": "Coin gain/spend multiplier changes",
+}
+
+# 官方英文（游戏内 FText 实测）：酒 → 卡
+DRINK_CN2EN = {
+    "路西法苦艾酒": "Lucifabsinthe", "贝尔芬格蜂蜜酒": "Belphemead",
+    "阿斯莫德杏仁酒": "Asmoretto", "玛门君度": "Mammotreau",
+    "撒旦伏特加": "Satavodka", "利维坦阿夸维特": "Leviavit",
+    "别西卜波本": "Beelzebourbon", "地狱之口": "Hellmouth",
+    "地狱龙舌兰": "Hellquila", "地狱烈酒": "Hellspirytus",
+    "水": "Water", "阿斯塔奎拉": "Astaquila",
+    "地狱味美思": "Hellmouth",
+}
+
+CARD_ZH2EN = {v[0]: v[2] for v in CARD_INFO.values()}
+CARD_ZH2EN.update({"烂醉 Lv.1": "Bad Buzz Lv. 1", "烂醉 Lv.2": "Bad Buzz Lv. 2",
+                   "烂醉 Lv.3": "Bad Buzz Lv. 3", "烂醉 MAX": "Bad Buzz MAX",
+                   "恶魔之肝 Lv.1": "Demon's Liver Lv. 1", "恶魔之肝 Lv.2": "Demon's Liver Lv. 2",
+                   "恶魔之肝 Lv.3": "Demon's Liver Lv. 3", "恶魔之肝 MAX": "Demon's Liver MAX"})
+
+RULE_EN = {
+    "双倍": ("Double", "ABV ×2 and coins ×2; Femme's next rule comes faster."),
+    "三倍": ("Triple", "ABV ×3 and coins ×3; Femme's next rule comes next turn."),
+    "酒后水": ("Water Chaser", "Adds Water (ABV -3) to the drink options."),
+    "地狱烈酒": ("Hellspirytus", "Adds Hellspirytus (ABV 9) to the drink options."),
+    "阿斯塔奎拉": ("Astaquila", "Halves Femme's intoxication and adds Astaquila with that ABV."),
+    "混沌诡计": ("Chaos Trick", "Turns every card in your hand into a random card."),
+    "殊死一搏": ("Sudden Death", "Only drinks with ABV 5+ can be offered."),
+    "脑雾": ("Brain Fog", "Your cards need 20 more intoxication to use."),
+    "末日": ("Armageddon", "Only Water (-3) and Hellspirytus (9) can be offered."),
+    "限制": ("Limit", "You can only use one randomly chosen card type this turn."),
+    "恶魔法令": ("Demon's Decree", "Femme's drinks lower her intoxication instead of raising it."),
+    "终杯宣告": ("Last Call", "Femme can only be beaten by Overkill; smaller wins reset her to max-6."),
+    "宿醉": ("Hangover", "A random card in your hand becomes Bad Buzz."),
+    "梵的祝福": ("Femme's Blessing", "Your max intoxication -10 unless your drink is stronger than Femme's."),
+    "诡计税": ("Trick Tax", "Using Drunken Deception cards costs coins."),
+}
+
+ENDING_EN = {
+    "perdition": {"name": "Perdition", "type": "Bad",
+                  "hint": "Burn all candles, then lose one more match",
+                  "steps": ["Drop LP to 0", "Lose one more drinking match"]},
+    "lussuria": {"name": "Lussuria", "type": "Bad",
+                 "hint": "After Level 3, enter her room the 3rd time (2nd is safe)",
+                 "steps": ["Win by Overkill to unlock the room",
+                           "1st visit: Lust upgrade + Goddess Fragment prerequisite",
+                           "3rd visit triggers the ending (don't over-enter)"]},
+    "cocytus": {"name": "Cocytus", "type": "Bad",
+                "hint": "3 Cursed Souls + Silver Key + Golden Key → choose to open the door",
+                "steps": ["After losing duels, take 3 Cursed Souls from the restroom mirror",
+                          "Hold Silver Key + Golden Key", "Choose \"Open the door\""]},
+    "darling_died": {"name": "Darling Died", "type": "Bad",
+                     "hint": "Lose by Overkill, then take the stairs (50%/5%)",
+                     "steps": ["With a candle left, push yourself 10+ over your max and lose",
+                               "After waking in the restroom, take the stairs"]},
+    "self_pollution": {"name": "Self-Pollution", "type": "Bad",
+                       "hint": "Use Cool Off 3 times in one match",
+                       "steps": ["Use Cool Off 3 times in a single match",
+                                 "Let your character fall first"]},
+    "pandora": {"name": "Pandora's Box", "type": "Bad",
+                "hint": "View three paintings in order: Femme's room → restroom → by the armor",
+                "steps": ["Inspect the painting in Femme's room on your first visit",
+                          "Inspect the restroom painting",
+                          "Inspect the painting beside the armor in the bar"]},
+    "hell_within": {"name": "Behold, Hell Is Within You", "type": "Bad",
+                    "hint": "Fail the Close Hell route",
+                    "steps": ["Choose \"Close Hell\" without the Goddess Fragment",
+                              "Or, with the fragment, choose \"Fear the pain of reality\" in the memory"]},
+    "stars": {"name": "Riveder le Stelle", "type": "True?",
+              "hint": "Silver + Golden Key, Cursed Souls < 3 → choose to open the door",
+              "steps": ["Hold Silver Key + Golden Key", "Have fewer than 3 Cursed Souls",
+                        "Choose \"Open the door\""]},
+    "goddess": {"name": "Goddess Regained", "type": "True",
+                "hint": "All 3 keys → Close Hell → Swallow the pain → Close again",
+                "steps": ["Collect Silver Key / Golden Key / Goddess Fragment",
+                          "Choose \"Close Hell\" and endure the memory (swallow the pain)",
+                          "Win the final match, then choose \"Close Hell\" again"]},
+    "paradise": {"name": "Paradise Lost", "type": "Happy",
+                 "hint": "At the same final choice, pick \"Keep toasting\"",
+                 "steps": ["Hold all 3 keys", "At the final choice, pick \"Keep toasting\""]},
+    "toast": {"name": "A Toast to Hell", "type": "Happy",
+              "hint": "After Paradise Lost, clear \"99 Showdowns in Hell\"",
+              "steps": ["Unlock Paradise Lost first", "Enter \"99 Showdowns in Hell\" from the title",
+                        "Clear that mode"]},
 }
 
 # 弃牌时的基础保留价值（越高越该留）
@@ -225,8 +447,8 @@ def rule_severity(rule, mode):
 
 
 def _rule_detail(d, mode, offer):
-    name = offer.get("name") or "?"
-    rule = match_rule(name)
+    raw_name = offer.get("name") or "?"
+    rule = match_rule(raw_name)
     sev = rule_severity(rule, mode)
     # 手牌相关规则：手牌越好，被洗/被限制越亏
     if rule and "cards" in rule["tags"]:
@@ -239,7 +461,12 @@ def _rule_detail(d, mode, offer):
             elif avg <= 35:
                 sev -= 10
     sev = max(0, min(100, sev))
-    desc = rule["desc"] if rule else "规则未收录，请以游戏内说明为准"
+    if LANG == "en" and rule and rule["name"] in RULE_EN:
+        name, desc = RULE_EN[rule["name"]]
+    else:
+        name = raw_name
+        desc = rule["desc"] if rule else T("规则未收录，请以游戏内说明为准",
+                                          "Rule not catalogued; see the in-game description")
     return {"name": name, "desc": desc, "severity": sev, "known": rule is not None}
 
 
@@ -256,26 +483,28 @@ def evaluate_rules(d, goal, mode, offers):
     affordable = cost > 0 and coins >= cost
     left = coins - cost if cost > 0 else coins
     if cost <= 0:
-        rec, stars = "查看", 0
+        rec, stars = T("查看", "View"), 0
     elif not affordable:
-        rec, stars = "只能接受（金币不足）", 0
+        rec, stars = T("只能接受（金币不足）", "Accept only (not enough coins)"), 0
     elif sev >= 85:
-        rec, stars = "强烈建议刷新", 5
+        rec, stars = T("强烈建议刷新", "Strongly reroll"), 5
     elif sev >= 70:
-        rec, stars = "建议刷新", 4
+        rec, stars = T("建议刷新", "Reroll recommended"), 4
     elif sev >= 55:
-        rec, stars = "倾向刷新", 3
+        rec, stars = T("倾向刷新", "Lean reroll"), 3
     elif sev >= 40:
-        rec, stars = "可接受（刷新收益一般）", 2
+        rec, stars = T("可接受（刷新收益一般）", "Acceptable (reroll not worth it)"), 2
     else:
-        rec, stars = "建议接受", 1
+        rec, stars = T("建议接受", "Accept recommended"), 1
     # 金币压力：刷完剩太少时降一档
     if stars > 1 and left < 150:
         stars -= 1
-        rec += "（金币紧张）"
+        rec += T("（金币紧张）", " (low coins)")
     names = " + ".join(x["name"] for x in details)
-    line = (f"梵诡：{names} —— " + "；".join(x["desc"] for x in details) +
-            f"；更改花费 {cost}（金币 {coins}，剩 {left}）→ {rec}")
+    line = T(f"梵诡：{names} —— " + "；".join(x["desc"] for x in details) +
+             f"；更改花费 {cost}（金币 {coins}，剩 {left}）→ {rec}",
+             f"Rule: {names} — " + "; ".join(x["desc"] for x in details) +
+             f"; change cost {cost} (coins {coins}, {left} left) → {rec}")
     return {
         "rules": details,
         "name": names,
@@ -420,6 +649,9 @@ def load_config():
         rv = data.get("reveal")
         if isinstance(rv, bool):
             cfg["reveal"] = rv
+        lg = data.get("lang")
+        if isinstance(lg, str) and lg in ("auto", "zh", "en"):
+            cfg["lang"] = lg
     except Exception:
         pass
     return cfg
@@ -577,14 +809,19 @@ def build_advice(d, goal=None, reveal=True):
         if entries:
             if safe and best is not None:
                 if best.get("fam_forced_bust"):
-                    out["summary"] = "拿这杯！恶魔剩余杯必然爆醉"
+                    out["summary"] = T("拿这杯！恶魔剩余杯必然爆醉",
+                                       "Take this glass! Femme's remaining glass must bust")
                 else:
-                    out["summary"] = (f"推荐选{best['pos']}：{best['g'].get('name')} {best['a']:+d} → "
-                                      f"{best['after']}/{p_max}（余 {best['margin']}）")
+                    out["summary"] = T(
+                        f"推荐选{best['pos']}：{best['g'].get('name')} {best['a']:+d} → "
+                        f"{best['after']}/{p_max}（余 {best['margin']}）",
+                        f"Pick {pos_txt(best['pos'])}: {drink_txt(best['g'].get('name'))} {best['a']:+d} → "
+                        f"{best['after']}/{p_max} ({best['margin']} left)")
             else:
-                out["summary"] = "本轮三杯喝了都会爆醉 —— 考虑用卡或放弃这轮"
+                out["summary"] = T("本轮三杯喝了都会爆醉 —— 考虑用卡或放弃这轮",
+                                   "All three glasses bust you — use a card or skip this round")
             if safe and best is not None and best.get("card"):
-                out["summary"] += f"；喝它得卡：{best['card']}"
+                out["summary"] += T(f"；喝它得卡：{best['card']}", f" · Grants: {card_txt(best['card'])}")
 
         # ---- 按目标结局覆盖选杯建议
         if entries:
@@ -593,19 +830,24 @@ def build_advice(d, goal=None, reveal=True):
                 for e in entries:
                     e["best"] = (e is pick)
                 need = (p_max + 10) - p_alc
-                out["summary"] = (f"自爆路线（甜心已死）：选度数最高的杯，"
-                                  f"你的醉意需 ≥ {p_max + 10}（还差 {max(0, need)}）")
+                out["summary"] = T(
+                    f"自爆路线（甜心已死）：选度数最高的杯，你的醉意需 ≥ {p_max + 10}（还差 {max(0, need)}）",
+                    f"Self-destruct route (Darling Died): pick the strongest glass; you need ≥ {p_max + 10} "
+                    f"({max(0, need)} to go)")
             elif mode == "lose_final" and (d.get("lp") or 0) <= 0:
                 pick = max(entries, key=lambda e: e["after"])
                 for e in entries:
                     e["best"] = (e is pick)
-                out["summary"] = "残机已为 0：本局输掉即可达成「永劫沉沦」"
+                out["summary"] = T("残机已为 0：本局输掉即可达成「永劫沉沦」",
+                                   "Lives are 0: lose this match to reach \"Perdition\"")
             elif mode in ("overkill", "pukey_finish"):
                 need = (f_max + 10) - f_alc
                 if need > 0:
-                    out["summary"] += f"；超醉还差 {need} 点（她需 ≥ {f_max + 10}）"
+                    out["summary"] += T(f"；超醉还差 {need} 点（她需 ≥ {f_max + 10}）",
+                                        f" · Overkill in {need} (she needs ≥ {f_max + 10})")
                 else:
-                    out["summary"] += "；她已进入超醉区间，收掉这局"
+                    out["summary"] += T("；她已进入超醉区间，收掉这局",
+                                        " · She is in Overkill range; finish it")
 
         # ---- 随机模式：隐藏每杯对应关系，只给度数池/概率/可能得卡
         if not reveal and entries:
@@ -645,15 +887,22 @@ def build_advice(d, goal=None, reveal=True):
                 e["want"] = False
             out["random"] = {"pool": pool, "n": n, "bust": bust_cnt, "ev": evv,
                              "drinks": drinks, "cards": cards_seen}
-            pool_txt = " / ".join(f"{a:+d}" for a in pool)
-            out["summary"] = (f"随机模式：位置未知；随机选一杯爆醉概率 {bust_cnt}/{n}，"
-                              f"期望 {evv:+.1f}（度数池见下）")
+            out["summary"] = T(
+                f"随机模式：位置未知；随机选一杯爆醉概率 {bust_cnt}/{n}，期望 {evv:+.1f}（度数池见下）",
+                f"Random mode: positions hidden; random pick bust chance {bust_cnt}/{n}, "
+                f"expected {evv:+.1f} (ABV pool below)")
 
     # ---- 改规则
     if pending_rule:
         name = pending_rule.get("name") or "?"
-        desc = FAMRULE_INFO.get(name, "规则效果见游戏内说明")
-        out["summary"] = f"恶魔提出改规则：{name}（{desc}）。左侧「更改」花金币重摇，右侧「接受」直接生效"
+        if LANG == "en":
+            name = RULE_EN.get(name, (name, ""))[0]
+            desc = FAMRULE_INFO_EN.get(pending_rule.get("name"), "See the in-game description")
+        else:
+            desc = FAMRULE_INFO.get(pending_rule.get("name"), T("规则效果见游戏内说明", "See the in-game description"))
+        out["summary"] = T(
+            f"恶魔提出改规则：{name}（{desc}）。左侧「更改」花金币重摇，右侧「接受」直接生效",
+            f"Rule change: {name} ({desc}). \"Change\" rerolls for coins; \"Accept\" applies it.")
 
     if offers:
         ev = evaluate_rules(d, goal, mode, offers)
@@ -672,7 +921,8 @@ def build_advice(d, goal=None, reveal=True):
         bonus = int((total + special) * mult)
         out["combo"] = {"total": total, "special": special, "mult": mult, "bonus": bonus,
                         "special_cnt": special_cnt}
-        out["summary"] = f"组合奖励 ≈ +{bonus} 金币（基础 {total} + 特殊 {special}）×{mult}"
+        out["summary"] = T(f"组合奖励 ≈ +{bonus} 金币（基础 {total} + 特殊 {special}）×{mult}",
+                           f"Combo bonus ≈ +{bonus} coins (base {total} + special {special}) x{mult}")
         for b in bottles:
             dc = drink_card(b.get("name"))
             out["bottles"].append({
@@ -686,52 +936,68 @@ def build_advice(d, goal=None, reveal=True):
     for c in cards:
         cid = c.get("id")
         usable = card_usable(c, p)
-        name, desc = CARD_INFO.get(cid, (c.get("name") or f"#{cid}", "效果未收录"))
-        if c.get("name"):
-            name = c["name"]
+        ent = CARD_INFO.get(cid)
+        if ent is None:
+            name = c.get("name") or f"#{cid}"
+            desc = T("效果未收录", "Effect not catalogued")
+        elif LANG == "en":
+            name, desc = ent[2], ent[3]
+        else:
+            name, desc = ent[0], ent[1]
+            if c.get("name"):
+                name = c["name"]
         hint = ""
+        need = c.get("req")
         if cid == 1:
-            hint = "浮窗已给真值；仅作「未开封酒杯」前置或叠卡用" if usable else f"醉意需 {c.get('req')}"
+            hint = T("浮窗已给真值；仅作「未开封酒杯」前置或叠卡用" if usable else f"醉意需 {need}",
+                     "The overlay shows true values; only for face-down setups or stacking" if usable
+                     else f"Needs {need} intoxication")
         elif cid == 2:
             lows = sorted(g.get("a") or 0 for g in glasses)
             if usable and len(lows) >= 2 and p_alc + lows[0] + lows[1] < p_max - 2:
-                hint = "可选：两杯都低，窗口安全"
+                hint = T("可选：两杯都低，窗口安全", "Optional: both other glasses are low, safe window")
             else:
-                hint = "慎用：可能连喝两杯，注意上限"
+                hint = T("慎用：可能连喝两杯，注意上限", "Careful: may drink two glasses; watch your max")
         elif cid == 3:
             if usable and p_alc / p_max >= 0.7:
-                hint = "推荐：接近上限，降醉意保命（上限会永久-3）"
+                hint = T("推荐：接近上限，降醉意保命（上限会永久-3）",
+                         "Recommended: near max, cool down to survive (max -3 forever)")
             elif usable:
-                hint = "暂不需要，可留着应急"
+                hint = T("暂不需要，可留着应急", "Not needed now; keep for emergencies")
             else:
-                hint = f"醉意需 {c.get('req')}"
+                hint = T(f"醉意需 {need}", f"Needs {need} intoxication")
         elif cid == 9:
             if usable and (f_max - f_alc) <= max(8, p_alc):
-                hint = "推荐：把醉意甩给她，可能直接超醉"
+                hint = T("推荐：把醉意甩给她，可能直接超醉",
+                         "Recommended: dump your intoxication on her, likely Overkill")
             else:
-                hint = "斩杀或保命用"
+                hint = T("斩杀或保命用", "For finishing or saving yourself")
         elif cid == 6:
             if usable and glasses and all((p_alc + (g.get("a") or 0)) >= p_max for g in glasses):
-                hint = "推荐：这轮必爆，直接跳过饮酒"
+                hint = T("推荐：这轮必爆，直接跳过饮酒", "Recommended: this round busts you, skip the drink")
             else:
-                hint = "危险轮保命用"
+                hint = T("危险轮保命用", "For surviving dangerous rounds")
         elif cid == 8:
-            hint = "赌狗卡：变水或烈酒，配合浮窗真值决定"
+            hint = T("赌狗卡：变水或烈酒，配合浮窗真值决定",
+                     "Gamble card: Water or Hellspirytus; decide with true values")
         elif cid == 10:
-            hint = "酒杯组合不理想时重抽"
+            hint = T("酒杯组合不理想时重抽", "Reroll when the combo is bad")
         elif cid == 5:
-            hint = "干扰选杯 / 逼对手多喝"
+            hint = T("干扰选杯 / 逼对手多喝", "Disrupt glass picks / force her to drink more")
         elif cid in (101, 102, 103, 104, 201, 202, 203, 204):
-            hint = "强化卡（被动）"
-        # ---- 按目标结局覆盖出牌建议
+            hint = T("强化卡（被动）", "Passive upgrade")
         if mode == "cooloff3" and cid == 3:
-            hint = "自我亵渎：本局用满 3 次冷静（上限会永久 -3×3）"
+            hint = T("自我亵渎：本局用满 3 次冷静（上限会永久 -3×3）",
+                     "Self-Pollution: use Cool Off 3 times this match (max -3x3 permanently)")
         elif mode in ("overkill", "pukey_finish") and cid == 9:
-            hint = "必留：用来把醉意甩给她，做超醉 / 女神碎片收尾"
+            hint = T("必留：用来把醉意甩给她，做超醉 / 女神碎片收尾",
+                     "Keep: dump intoxication on her for Overkill / Goddess Fragment")
         elif mode == "overkill" and cid == 2:
-            hint = "可先囤自己的醉意，再用呕吐之吻一次性甩给她"
+            hint = T("可先囤自己的醉意，再用呕吐之吻一次性甩给她",
+                     "Bank your intoxication, then dump it with Pukey Kiss")
         elif mode in ("lose_overkill", "lose_final") and cid in (3, 6, 9):
-            hint = "这条路线要输：不建议用（会救你或转移醉意）"
+            hint = T("这条路线要输：不建议用（会救你或转移醉意）",
+                     "This route wants a loss: don't use (it saves you or moves intoxication)")
         out["cards"].append({"name": name, "desc": desc, "req": c.get("req"),
                              "usable": usable, "hint": hint, "id": cid})
 
@@ -817,7 +1083,7 @@ def res_path(name):
 class Overlay:
     def __init__(self):
         self.root = tk.Tk()
-        self.root.title("酒诡助手")
+        self.root.title("PukeyOverlay")
         _icon = res_path("pukey.ico")
         if _icon:
             try:
@@ -844,6 +1110,9 @@ class Overlay:
         self.goal_key = self.cfg.get("goal") or "goddess"
         self.reveal = bool(self.cfg.get("reveal", True))
         self.prev_f8 = False
+        self.lang_mode = self.cfg.get("lang") or "auto"
+        init_lang(self.cfg)
+        self._lang_check = 0.0
         self.scale = float(self.cfg.get("scale") or default_scale())
         self.scale = max(0.65, min(1.30, self.scale))
         self.width = int(WIDTH * self.scale)
@@ -895,10 +1164,13 @@ class Overlay:
         def has(*subs):
             return any(s in blob for s in subs)
         if has("silver", "gold", "fragment", "goddess", "piece", "keyitem"):
-            return ("钥匙 银" + ("✓" if has("silver") else "✗")
-                    + " 金" + ("✓" if has("gold") else "✗")
-                    + " 碎片" + ("✓" if has("fragment", "goddess", "piece") else "✗"))
-        return f"钥匙 {len(keys)} 件"
+            return ("Keys Silver" + ("✓" if has("silver") else "✗")
+                    + " Gold" + ("✓" if has("gold") else "✗")
+                    + " Fragment" + ("✓" if has("fragment", "goddess", "piece") else "✗")) \
+                if LANG == "en" else ("钥匙 银" + ("✓" if has("silver") else "✗")
+                                      + " 金" + ("✓" if has("gold") else "✗")
+                                      + " 碎片" + ("✓" if has("fragment", "goddess", "piece") else "✗"))
+        return T(f"钥匙 {len(keys)} 件", f"Keys {len(keys)}")
 
     def cycle_goal(self, step):
         keys = [g["key"] for g in ENDINGS]
@@ -915,6 +1187,14 @@ class Overlay:
     def toggle_reveal(self):
         self.reveal = not self.reveal
         self.cfg["reveal"] = self.reveal
+        save_config(self.cfg)
+        self.last_sig = None
+
+    def toggle_lang(self):
+        global LANG
+        LANG = "en" if LANG == "zh" else "zh"
+        self.lang_mode = LANG
+        self.cfg["lang"] = LANG
         save_config(self.cfg)
         self.last_sig = None
 
@@ -1039,6 +1319,8 @@ class Overlay:
     def label(self, parent, text, font=None, fg=FG, bg=BG, **kw):
         if "wraplength" not in kw:
             kw["wraplength"] = max(120, self.width - 30)  # 宽度不够时自动换行，避免文字被裁掉
+        if LANG == "en" and isinstance(text, str):
+            text = EN_MAP.get(text, text)
         return tk.Label(parent, text=text, font=font or self.f_body, fg=fg, bg=bg,
                         anchor="w", justify="left", **kw)
 
@@ -1062,18 +1344,20 @@ class Overlay:
 
         head = tk.Frame(o, bg=BG)
         head.pack(fill="x")
-        title_lbl = self.label(head, "⣿ 酒诡助手", self.f_title, ACCENT, BG)
+        title_lbl = self.label(head, T("⣿ 酒诡助手", "⣿ PukeyOverlay"), self.f_title, ACCENT, BG)
         title_lbl.pack(side="left")
         self.label(head, f" {VERSION}", self.f_small, "#6b4d5e", BG).pack(side="left")
-        stage_names = {"glass": "选杯", "bottle": "选酒组合", "rule": "改规则", "other": "探索/剧情"}
-        stage_lbl = self.label(head, f"  T{d.get('turn', '?')} · {stage_names.get(adv['stage'], '等待')}",
+        stage_txt = T({"glass": "选杯", "bottle": "选酒组合", "rule": "改规则", "other": "探索/剧情"}.get(adv["stage"], "等待"),
+                      {"glass": "Glasses", "bottle": "Lock-in", "rule": "Rule change", "other": "Explore/Story"}.get(adv["stage"], "Waiting"))
+        stage_lbl = self.label(head, f"  T{d.get('turn', '?')} · {stage_txt}",
                                self.f_small, DIM, BG)
         stage_lbl.pack(side="left")
         close_lbl = tk.Label(head, text="✕", font=self.f_small, fg=DIM, bg=BG, cursor="hand2")
         close_lbl.pack(side="right", padx=(6, 0))
         close_lbl.bind("<Button-1>", lambda e: self.root.destroy())
         if d.get("coins") is not None:
-            self.label(head, f"金币 {d.get('coins')}", self.f_small, WARN, BG).pack(side="right")
+            self.label(head, T(f"金币 {d.get('coins')}", f"Coins {d.get('coins')}"),
+                       self.f_small, WARN, BG).pack(side="right")
         for wdg in (head, title_lbl, stage_lbl):
             wdg.bind("<ButtonPress-1>", self.drag_start)
             wdg.bind("<B1-Motion>", self.drag_move)
@@ -1081,25 +1365,39 @@ class Overlay:
 
         # 目标结局（点击切换，右键反向）
         goal = self.current_goal()
+        gen = ENDING_EN.get(goal["key"], {}) if LANG == "en" else {}
         grow = tk.Frame(o, bg=BG)
         grow.pack(fill="x", pady=(2, 0))
-        glab = tk.Label(grow, text=f"目标：{goal['name']}（{goal['type']}结局） ⇄",
+        gname = gen.get("name") or goal["name"]
+        gtype = (gen.get("type") or goal["type"]) if LANG == "en" else goal["type"]
+        glab = tk.Label(grow, text=T(f"目标：{gname}（{gtype}结局） ⇄",
+                                     f"Goal: {gname} ({gtype} ending) ⇄"),
                         font=self.f_small, fg=WARN, bg=BG, anchor="w", cursor="hand2")
         glab.pack(side="left")
         glab.bind("<Button-1>", lambda e: self.cycle_goal(1))
         glab.bind("<Button-3>", lambda e: self.cycle_goal(-1))
-        self.label(grow, "  左键/右键切换", self.f_small, "#6b4d5e", BG).pack(side="left")
-        self.label(o, f"   {goal['hint']}", self.f_small, DIM, BG).pack(fill="x")
+        self.label(grow, T("  左键/右键切换", "  Click / right-click"), self.f_small, "#6b4d5e", BG).pack(side="left")
+        self.label(o, "   " + (gen.get("hint") or goal["hint"]), self.f_small, DIM, BG).pack(fill="x")
 
         # 度数透视开关
         rrow = tk.Frame(o, bg=BG)
         rrow.pack(fill="x", pady=(1, 0))
-        rtxt = "开" if self.reveal else "关（随机模式）"
-        rlab = tk.Label(rrow, text=f"度数透视：{rtxt} ⇄", font=self.f_small,
+        rtxt = T("开" if self.reveal else "关（随机模式）", "On" if self.reveal else "Off (Random)")
+        rlab = tk.Label(rrow, text=T(f"度数透视：{rtxt} ⇄", f"ABV peek: {rtxt} ⇄"), font=self.f_small,
                         fg=WARN if not self.reveal else DIM, bg=BG, anchor="w", cursor="hand2")
         rlab.pack(side="left")
         rlab.bind("<Button-1>", lambda e: self.toggle_reveal())
-        self.label(rrow, "  点击切换（Ctrl+F8）", self.f_small, "#6b4d5e", BG).pack(side="left")
+        self.label(rrow, T("  点击切换（Ctrl+F8）", "  Click to toggle (Ctrl+F8)"),
+                   self.f_small, "#6b4d5e", BG).pack(side="left")
+        # 语言开关
+        lrow = tk.Frame(o, bg=BG)
+        lrow.pack(fill="x", pady=(1, 0))
+        ltxt = "English" if LANG == "en" else "中文"
+        llab = tk.Label(lrow, text=T(f"语言：{ltxt} ⇄", f"Language: {ltxt} ⇄"), font=self.f_small,
+                        fg=DIM, bg=BG, anchor="w", cursor="hand2")
+        llab.pack(side="left")
+        llab.bind("<Button-1>", lambda e: self.toggle_lang())
+        self.label(lrow, T("  点击切换", "  Click to switch"), self.f_small, "#6b4d5e", BG).pack(side="left")
 
         keys = d.get("owned_keys") or []
         paintings = d.get("seen_paintings") or []
@@ -1109,23 +1407,25 @@ class Overlay:
             if keys:
                 bits.append(self.key_summary(keys))
             if paintings:
-                bits.append(f"画作 {len(paintings)}/3")
+                bits.append(T(f"画作 {len(paintings)}/3", f"Paintings {len(paintings)}/3"))
             if isinstance(achieved, list) and achieved:
-                bits.append(f"结局 {len(achieved)}/11")
+                bits.append(T(f"结局 {len(achieved)}/11", f"Endings {len(achieved)}/11"))
             self.label(o, "   " + " · ".join(bits), self.f_small, "#8a6f80", BG).pack(fill="x")
 
         tk.Frame(o, bg="#3a2233", height=1).pack(fill="x", pady=6)
 
         if adv["stage"] == "other" and not adv.get("pending_rule"):
-            self.label(o, "当前不在对局中（酒吧探索 / 剧情过场）", self.f_body, DIM, BG).pack(pady=(6, 4))
-            for step in goal.get("steps", [])[:4]:
+            self.label(o, T("当前不在对局中（酒吧探索 / 剧情过场）",
+                            "Not in a match (bar exploration / story)"), self.f_body, DIM, BG).pack(pady=(6, 4))
+            for step in (gen.get("steps") or goal.get("steps", []))[:4]:
                 self.label(o, "  · " + step, self.f_small, DIM, BG).pack(fill="x")
-            self.label(o, "点上方目标可切换结局 · F9 隐藏 · Ctrl+F9 穿透 · Ctrl+F10 退出",
+            self.label(o, T("点上方目标可切换结局 · F9 隐藏 · Ctrl+F9 穿透 · Ctrl+F10 退出",
+                            "Click the goal to switch · F9 hide · Ctrl+F9 click-through · Ctrl+F10 quit"),
                        self.f_small, "#6b4d5e", BG).pack(fill="x", pady=(10, 0))
             return
 
         # 双方醉意
-        for title, st, color in (("你", adv["p"], GOOD), ("恶魔", adv["fam"], ACCENT)):
+        for title, st, color in ((T("你", "You"), adv["p"], GOOD), (T("恶魔", "Femme"), adv["fam"], ACCENT)):
             row = tk.Frame(o, bg=BG)
             row.pack(fill="x")
             self.label(row, title, self.f_body, FG, BG).pack(side="left")
@@ -1152,93 +1452,112 @@ class Overlay:
             box = tk.Frame(o, bg=BG2, padx=8, pady=6)
             box.pack(fill="x", pady=(0, 6))
             for r in ev["rules"]:
-                self.label(box, f"梵诡：{r['name']}", self.f_body, ACCENT, BG2).pack(fill="x")
+                self.label(box, T(f"梵诡：{r['name']}", f"Rule: {r['name']}"), self.f_body, ACCENT, BG2).pack(fill="x")
                 self.label(box, r["desc"], self.f_small, FG, BG2).pack(fill="x")
             stars = "★" * ev["stars"] + "☆" * (5 - ev["stars"])
             self.label(box, f"{ev['rec']}   {stars}", self.f_body,
                        WARN if ev["stars"] >= 3 else DIM, BG2).pack(fill="x")
-            self.label(box, f"综合严重度 {ev['severity']}/100 · 更改花费 {ev['cost']} · 金币 {ev['coins']}",
+            self.label(box, T(f"综合严重度 {ev['severity']}/100 · 更改花费 {ev['cost']} · 金币 {ev['coins']}",
+                              f"Severity {ev['severity']}/100 · Change {ev['cost']} · Coins {ev['coins']}"),
                        self.f_small, DIM, BG2).pack(fill="x")
 
         # 酒杯
         if adv["glasses"]:
             rnd = adv.get("random")
             if rnd:
-                self.label(o, "酒杯（随机模式：位置未知）", self.f_small, DIM, BG).pack(fill="x", pady=(2, 2))
+                self.label(o, T("酒杯（随机模式：位置未知）", "Glasses (Random mode: positions hidden)"),
+                           self.f_small, DIM, BG).pack(fill="x", pady=(2, 2))
                 for e in adv["glasses"]:
                     row = tk.Frame(o, bg=BG, padx=6, pady=3)
                     row.pack(fill="x", pady=1)
-                    self.label(row, f"{e.get('pos', '')} ?", self.f_body, FG, BG).pack(side="left")
-                    self.label(row, "度数未知", self.f_small, DIM, BG).pack(side="right")
+                    self.label(row, f"{pos_txt(e.get('pos', ''))} ?", self.f_body, FG, BG).pack(side="left")
+                    self.label(row, T("度数未知", "ABV hidden"), self.f_small, DIM, BG).pack(side="right")
                 pool_txt = " / ".join(f"{a:+d}" for a in rnd["pool"])
-                self.label(o, f"度数池：{pool_txt}（三杯随机分配）", self.f_body, FG, BG).pack(fill="x", pady=(3, 0))
-                self.label(o, f"随机选一杯：爆醉 {rnd['bust']}/{rnd['n']}，期望 {rnd['ev']:+.1f}",
+                self.label(o, T(f"度数池：{pool_txt}（三杯随机分配）",
+                                f"ABV pool: {pool_txt} (randomly assigned)"), self.f_body, FG, BG).pack(fill="x", pady=(3, 0))
+                self.label(o, T(f"随机选一杯：爆醉 {rnd['bust']}/{rnd['n']}，期望 {rnd['ev']:+.1f}",
+                                f"Random pick: bust {rnd['bust']}/{rnd['n']}, expected {rnd['ev']:+.1f}"),
                            self.f_small, WARN if rnd["bust"] else GOOD, BG).pack(fill="x")
                 if rnd["cards"]:
-                    ct = "、".join(("★" if c["want"] else "") + c["card"] + f"（{c['soul']}）"
+                    ct = ", ".join(("★" if c["want"] else "") + card_txt(c["card"]) + f" ({soul_txt(c['soul'])})"
                                    for c in rnd["cards"])
-                    self.label(o, f"可能得卡：{ct}", self.f_small,
+                    self.label(o, T(f"可能得卡：{ct}", f"Possible cards: {ct}"), self.f_small,
                                GOOD if any(c["want"] for c in rnd["cards"]) else DIM, BG).pack(fill="x")
                 if rnd["drinks"]:
-                    dt = "；".join(f"{d['name']} {d['a']:+d}" for d in rnd["drinks"])
-                    self.label(o, f"本轮酒：{dt}", self.f_small, DIM, BG).pack(fill="x")
+                    dt = "; ".join(f"{drink_txt(d['name'])} {d['a']:+d}" for d in rnd["drinks"])
+                    self.label(o, T(f"本轮酒：{dt}", f"This round: {dt}"), self.f_small, DIM, BG).pack(fill="x")
             else:
-                self.label(o, "酒杯（真实度数 / 喝下结果）", self.f_small, DIM, BG).pack(fill="x", pady=(2, 2))
+                self.label(o, T("酒杯（真实度数 / 喝下结果）", "Glasses (true ABV / outcome)"),
+                           self.f_small, DIM, BG).pack(fill="x", pady=(2, 2))
                 for e in adv["glasses"]:
                     bgc = BG2 if e["best"] else BG
                     row = tk.Frame(o, bg=bgc, padx=6, pady=3)
                     row.pack(fill="x", pady=1)
                     tag = "★" if e["best"] else " "
-                    self.label(row, f"{tag}{e.get('pos', '')} {e['g'].get('name') or '?'}",
+                    self.label(row, f"{tag}{pos_txt(e.get('pos', ''))} {drink_txt(e['g'].get('name')) or '?'}",
                                self.f_body, FG, bgc).pack(side="left")
                     self.label(row, f"{e['a']:+d}", self.f_big, ACCENT if e["best"] else DIM, bgc).pack(side="left", padx=5)
                     if e["bust"]:
-                        self.label(row, f"→ {e['after']}/{fmt_int(p_max)} 爆醉", self.f_small, BAD, bgc).pack(side="right")
+                        self.label(row, T(f"→ {e['after']}/{fmt_int(p_max)} 爆醉", f"→ {e['after']}/{fmt_int(p_max)} BUST"),
+                                   self.f_small, BAD, bgc).pack(side="right")
                     else:
-                        extra = " 逼爆恶魔" if e.get("fam_forced_bust") else f" 余{e['margin']}"
+                        extra = T(" 逼爆恶魔", " forces her bust") if e.get("fam_forced_bust") else T(f" 余{e['margin']}", f" {e['margin']} left")
                         self.label(row, f"→ {e['after']}/{fmt_int(p_max)}{extra}", self.f_small,
                                    GOOD if e["margin"] > 3 else WARN, bgc).pack(side="right")
-                    famtxt = f"    恶魔若喝 → {e['fam_after']}/{fmt_int(f_max)}"
+                    famtxt = T(f"    恶魔若喝 → {e['fam_after']}/{fmt_int(f_max)}",
+                               f"    If Femme drinks → {e['fam_after']}/{fmt_int(f_max)}")
                     if e["fam_bust"]:
-                        famtxt += f"  超醉 +{max(0, e['fam_over'])}"
+                        famtxt += T(f"  超醉 +{max(0, e['fam_over'])}", f"  Overkill +{max(0, e['fam_over'])}")
                     self.label(o, famtxt, self.f_small, DIM, bgc).pack(fill="x")
                     if e.get("card"):
                         star = "★" if e.get("want") else ""
-                        self.label(o, f"    喝这杯 → 得卡：{star}{e['card']}（{e['card_soul']}）",
+                        self.label(o, T(f"    喝这杯 → 得卡：{star}{e['card']}（{e['card_soul']}）",
+                                        f"    Drink this → Card: {star}{card_txt(e['card'])} ({soul_txt(e['card_soul'])})"),
                                    self.f_small, GOOD if e.get("want") else DIM, bgc).pack(fill="x")
 
                 foc = [e for e in adv["glasses"] if e["g"].get("focus")]
                 if foc:
                     e = foc[0]
-                    self.label(o, f"鼠标所指：{e.get('pos', '')} {e['g'].get('name')} {e['a']:+d} → "
-                                  f"{e['after']}/{fmt_int(p_max)}{'（爆醉！）' if e['bust'] else ''}",
+                    self.label(o, T(f"鼠标所指：{e.get('pos', '')} {e['g'].get('name')} {e['a']:+d} → "
+                                    f"{e['after']}/{fmt_int(p_max)}{'（爆醉！）' if e['bust'] else ''}",
+                                    f"Hovered: {pos_txt(e.get('pos', ''))} {drink_txt(e['g'].get('name'))} {e['a']:+d} → "
+                                    f"{e['after']}/{fmt_int(p_max)}{' (BUST!)' if e['bust'] else ''}"),
                                self.f_body, WARN, BG).pack(fill="x", pady=(3, 0))
 
         # 酒瓶
         if adv["bottles"]:
             combo = adv.get("combo") or {}
-            self.label(o, f"本轮酒组  基础{combo.get('total')} + 特殊{combo.get('special')}"
-                          f" ×{combo.get('mult')} = 奖励 +{combo.get('bonus')} 金币",
+            self.label(o, T(f"本轮酒组  基础{combo.get('total')} + 特殊{combo.get('special')}"
+                            f" ×{combo.get('mult')} = 奖励 +{combo.get('bonus')} 金币",
+                            f"Bottles: base {combo.get('total')} + special {combo.get('special')}"
+                            f" x{combo.get('mult')} = +{combo.get('bonus')} coins"),
                        self.f_small, DIM, BG).pack(fill="x", pady=(4, 2))
             for i, b in enumerate(adv["bottles"]):
-                extra = f"  → 得卡：{b['card']}" if b.get("card") else ""
-                self.label(o, f"  {i + 1}. {b['name']}  {b['a']:+d}{'  ★特殊' if b['sp'] else ''}{extra}",
+                extra = T(f"  → 得卡：{card_txt(b['card'])}", f"  → Card: {card_txt(b['card'])}") if b.get("card") else ""
+                self.label(o, f"  {i + 1}. {drink_txt(b['name'])}  {b['a']:+d}"
+                              f"{T('  ★特殊', '  ★Special') if b['sp'] else ''}{extra}",
                            self.f_body, GOOD if b.get("want") else FG, BG).pack(fill="x")
 
         # 手牌
         if adv["cards"]:
             dd = adv.get("discard")
-            header = "手牌建议"
+            header = T("手牌建议", "Hand advice")
             if dd:
-                header = (f"手牌 {dd['hand_size']} 张（基础上限 {dd['limit']}）" if dd.get("base_limit")
-                          else f"手牌 {dd['hand_size']} 张 / 上限 {dd['limit']}")
+                header = (T(f"手牌 {dd['hand_size']} 张（基础上限 {dd['limit']}）",
+                            f"Hand {dd['hand_size']} (base limit {dd['limit']})")
+                          if dd.get("base_limit") else
+                          T(f"手牌 {dd['hand_size']} 张 / 上限 {dd['limit']}",
+                            f"Hand {dd['hand_size']} / limit {dd['limit']}"))
             self.label(o, header, self.f_small, DIM, BG).pack(fill="x", pady=(6, 2))
             if dd:
                 if dd["active"] and dd["required"] > 0:
-                    self.label(o, f"⚠ 需要弃 {dd['required']} 张（已选 {dd['selected']}），优先弃：",
+                    self.label(o, T(f"⚠ 需要弃 {dd['required']} 张（已选 {dd['selected']}），优先弃：",
+                                    f"⚠ Discard {dd['required']} (selected {dd['selected']}); priority:"),
                                self.f_body, WARN, BG).pack(fill="x")
                 else:
-                    self.label(o, "⚠ 手牌超上限：出现弃牌提示时优先弃：", self.f_body, WARN, BG).pack(fill="x")
+                    self.label(o, T("⚠ 手牌超上限：出现弃牌提示时优先弃：",
+                                    "⚠ Over hand limit: when prompted, discard in this order:"),
+                               self.f_body, WARN, BG).pack(fill="x")
                 if dd["priority"]:
                     self.label(o, "   " + " → ".join(dd["priority"]), self.f_body, BAD, BG).pack(fill="x")
             for c in adv["cards"]:
@@ -1251,12 +1570,14 @@ class Overlay:
                 mark = c.get("discard_mark")
                 if mark:
                     mc = BAD if mark == "弃" else (WARN if mark == "可弃" else DIM)
-                    self.label(row, mark, self.f_small, mc, bgc).pack(side="right", padx=(4, 0))
-                self.label(row, f"需{c['req']}", self.f_small, DIM, bgc).pack(side="right")
+                    self.label(row, T(mark, {"弃": "Discard", "留": "Keep", "可弃": "Can discard"}.get(mark, mark)),
+                               self.f_small, mc, bgc).pack(side="right", padx=(4, 0))
+                self.label(row, T(f"需{c['req']}", f"Req {c['req']}"), self.f_small, DIM, bgc).pack(side="right")
                 if c["hint"]:
                     self.label(o, f"   {c['hint']}", self.f_small, WARN if usable else DIM, BG).pack(fill="x")
 
-        self.label(o, "拖动标题 · Ctrl+F10 退出 · Ctrl+[ ] 缩放 · 拖 ◢ 调宽",
+        self.label(o, T("拖动标题 · Ctrl+F10 退出 · Ctrl+[ ] 缩放 · 拖 ◢ 调宽",
+                        "Drag title · Ctrl+F10 quit · Ctrl+[ ] resize · drag ◢"),
                    self.f_small, "#6b4d5e", BG).pack(fill="x", pady=(6, 0))
         grip = tk.Label(o, text="◢", font=self.f_small, fg=DIM, bg=BG, cursor="size_nw_se")
         grip.pack(anchor="e")
@@ -1305,6 +1626,13 @@ class Overlay:
             pass
 
     def tick(self):
+        global LANG
+        if self.lang_mode == "auto" and time.time() - self._lang_check > 5.0:
+            self._lang_check = time.time()
+            want = "en" if detect_english_game() else "zh"
+            if want != LANG:
+                LANG = want
+                self.last_sig = None
         self.hotkeys()
         if self.drag is None:
             try:
@@ -1332,7 +1660,7 @@ class Overlay:
                     self.clear()
                     wait_head = tk.Frame(self.outer, bg=BG)
                     wait_head.pack(fill="x")
-                    wait_title = self.label(wait_head, "⣿ 酒诡助手", self.f_title, ACCENT, BG)
+                    wait_title = self.label(wait_head, T("⣿ 酒诡助手", "⣿ PukeyOverlay"), self.f_title, ACCENT, BG)
                     wait_title.pack(side="left")
                     self.label(wait_head, f" {VERSION}", self.f_small, "#6b4d5e", BG).pack(side="left")
                     wait_close = tk.Label(wait_head, text="✕", font=self.f_small, fg=DIM, bg=BG, cursor="hand2")
@@ -1342,9 +1670,11 @@ class Overlay:
                         wdg.bind("<ButtonPress-1>", self.drag_start)
                         wdg.bind("<B1-Motion>", self.drag_move)
                         wdg.bind("<ButtonRelease-1>", self.drag_end)
-                    self.label(self.outer, "等待游戏数据…\n请确认 UE4SS 插件已加载并进入游戏",
+                    self.label(self.outer, T("等待游戏数据…\n请确认 UE4SS 插件已加载并进入游戏",
+                                             "Waiting for game data…\nMake sure UE4SS and PukeyBridge are loaded"),
                                self.f_body, DIM, BG).pack(pady=18)
-                    self.label(self.outer, "拖动标题 · Ctrl+F10 退出 · Ctrl+[ ] 缩放 · 拖 ◢ 调宽",
+                    self.label(self.outer, T("拖动标题 · Ctrl+F10 退出 · Ctrl+[ ] 缩放 · 拖 ◢ 调宽",
+                                             "Drag title · Ctrl+F10 quit · Ctrl+[ ] resize · drag ◢"),
                                self.f_small, "#6b4d5e", BG).pack(fill="x", pady=(12, 0))
                     grip = tk.Label(self.outer, text="◢", font=self.f_small, fg=DIM, bg=BG, cursor="size_nw_se")
                     grip.pack(anchor="e")

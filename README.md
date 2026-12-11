@@ -38,6 +38,16 @@
 - 内容高度超过屏幕可用高度时，会自动再缩一档，避免底部显示不全；
 - 想手动改：Ctrl + [ 缩小、Ctrl + ] 放大，或拖右下角 ◢；结果保存在 overlay_config.json 的 scale 字段。
 
+
+### 英文界面 / English UI
+
+- 浮窗内置中/英双语，**默认跟随游戏语言**：英文版游戏（窗口标题 Drunken Goddess Reflux）显示英文，中文游戏显示中文；
+- 也可在浮窗里点 Language: English ⇄ / 语言：中文 ⇄ 手动切换，选择会保存；
+- 卡名/酒名使用游戏内**官方英文 FText**（Check、Double-Fist、Lucifabsinthe、Asmoretto…），不是机翻；
+- 中英术语对照见 docs/i18n_glossary.md。
+
+![English UI](screenshots/en_ui.png)
+
 窗口默认吸附在游戏窗口**右边缘外侧**；如果屏幕放不下，会贴到游戏窗口**内侧右边**。
 拖动后位置保存在 `overlay_config.json`，删除该文件即可恢复默认吸附位置。
 
