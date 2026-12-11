@@ -11,9 +11,11 @@ import tkinter as tk
 from tkinter import filedialog, messagebox
 
 APP_TITLE = "酒诡助手 安装程序"
+APP_VERSION = "v1.4.2"
 GAME_EXE = "PUKEY_GODDESS_SHOT_TRICK-Win64-Shipping.exe"
 GAME_SUB = os.path.join("PUKEY_GODDESS_SHOT_TRICK", "PUKEY_GODDESS_SHOT_TRICK", "Binaries", "Win64")
 APP_FOLDER = "PukeyOverlay"
+INSTALL_RECORD = os.path.join(os.environ.get("LOCALAPPDATA", ""), "PukeyOverlay", "install.json")
 
 BG = "#1e1a22"
 BG2 = "#2a2430"
@@ -113,6 +115,30 @@ def make_shortcut(target, workdir, icon=None):
     return lnk
 
 
+def load_install_record():
+    try:
+        import json
+        with open(INSTALL_RECORD, "r", encoding="utf-8") as f:
+            data = json.load(f) or {}
+        game = data.get("game_win") or ""
+        app = data.get("app_dir") or ""
+        if game and os.path.exists(os.path.join(game, GAME_EXE)):
+            return game, app
+    except Exception:
+        pass
+    return "", ""
+
+
+def save_install_record(game_win, app_dir):
+    try:
+        import json
+        os.makedirs(os.path.dirname(INSTALL_RECORD), exist_ok=True)
+        with open(INSTALL_RECORD, "w", encoding="utf-8") as f:
+            json.dump({"game_win": game_win, "app_dir": app_dir}, f, ensure_ascii=False, indent=2)
+    except Exception:
+        pass
+
+
 def install(game_win, app_dir=None, make_lnk=True, launch=True, log=print):
     game_win = os.path.normpath((game_win or "").strip().strip('"'))
     if not os.path.exists(os.path.join(game_win, GAME_EXE)):
@@ -128,6 +154,8 @@ def install(game_win, app_dir=None, make_lnk=True, launch=True, log=print):
 
     app_dir = (app_dir or "").strip().strip('"') or default_app_dir(game_win)
     app_dir = os.path.normpath(app_dir)
+    if os.path.exists(os.path.join(app_dir, "PukeyOverlay.exe")):
+        log("检测到旧版浮窗，将覆盖更新（overlay_config.json 的设置保留）")
 
     payload = res_path("payload")
     src_game = os.path.join(payload, "game")
@@ -179,6 +207,7 @@ def install(game_win, app_dir=None, make_lnk=True, launch=True, log=print):
         log("启动浮窗…")
         subprocess.Popen([app_exe], cwd=app_dir)
 
+    save_install_record(game_win, app_dir)
     log("完成！")
     return app_exe, lnk
 
@@ -195,8 +224,11 @@ class Setup(tk.Tk):
         except Exception:
             pass
 
-        tk.Label(self, text="酒诡助手 PukeyOverlay", bg=BG, fg=FG, font=FONT_B).pack(anchor="w", padx=18, pady=(14, 2))
-        tk.Label(self, text="一键安装 UE4SS + PukeyBridge；浮窗放哪里由你决定。",
+        rec_game, rec_app = load_install_record()
+        start_game = rec_game or detect_game_win()
+
+        tk.Label(self, text="酒诡助手 PukeyOverlay " + APP_VERSION, bg=BG, fg=FG, font=FONT_B).pack(anchor="w", padx=18, pady=(14, 2))
+        tk.Label(self, text="一键安装 UE4SS + PukeyBridge；浮窗放哪里由你决定。更新时重新运行即可覆盖。",
                  bg=BG, fg=DIM, font=FONT_S).pack(anchor="w", padx=18)
 
         # 游戏目录
@@ -205,7 +237,7 @@ class Setup(tk.Tk):
         tk.Label(box1, text="游戏目录（Binaries\\Win64）", bg=BG2, fg=DIM, font=FONT_S).pack(anchor="w")
         row1 = tk.Frame(box1, bg=BG2)
         row1.pack(fill="x", pady=(3, 0))
-        self.var_path = tk.StringVar(value=detect_game_win())
+        self.var_path = tk.StringVar(value=start_game)
         tk.Entry(row1, textvariable=self.var_path, bg="#3a3340", fg=FG, insertbackground=FG,
                  relief="flat", font=FONT_S).pack(side="left", fill="x", expand=True, ipady=4)
         tk.Button(row1, text="浏览", command=self.browse_game, bg="#4a4152", fg=FG, relief="flat",
@@ -218,7 +250,7 @@ class Setup(tk.Tk):
                  bg=BG2, fg=DIM, font=FONT_S).pack(anchor="w")
         row2 = tk.Frame(box2, bg=BG2)
         row2.pack(fill="x", pady=(3, 0))
-        self.var_app = tk.StringVar(value=default_app_dir(self.var_path.get()))
+        self.var_app = tk.StringVar(value=rec_app or default_app_dir(start_game))
         self.app_entry = tk.Entry(row2, textvariable=self.var_app, bg="#3a3340", fg=FG,
                                   insertbackground=FG, relief="flat", font=FONT_S)
         self.app_entry.pack(side="left", fill="x", expand=True, ipady=4)
@@ -248,7 +280,9 @@ class Setup(tk.Tk):
                            insertbackground=FG, state="disabled")
         self.log.pack(fill="both", expand=True, padx=18, pady=(0, 12))
 
-        self._app_edited = False
+        self._app_edited = bool(rec_app)
+        if rec_game:
+            self.write("检测到上次安装：路径已填好，点「开始安装」即可覆盖更新（保留浮窗设置）。")
         self.write("提示：安装时请先关闭游戏；装好后从 Steam 正常启动游戏，再点桌面 PukeyOverlay 快捷方式。")
 
     def write(self, msg):

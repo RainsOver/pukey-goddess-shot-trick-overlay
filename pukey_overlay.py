@@ -32,6 +32,7 @@ STATE_PATH = os.path.join(tempfile.gettempdir(), "pukey_overlay_state.json")
 BASE_DIR = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
 CONFIG_PATH = os.path.join(BASE_DIR, "overlay_config.json")
 GAME_PROCESS = "PUKEY_GODDESS_SHOT_TRICK-Win64-Shipping.exe"
+VERSION = "v1.4.2"
 WIDTH = 392
 MIN_WIDTH = 260
 MAX_WIDTH = 560
@@ -1165,7 +1166,7 @@ class Overlay:
                 if c["hint"]:
                     self.label(o, f"   {c['hint']}", self.f_small, WARN if usable else DIM, BG).pack(fill="x")
 
-        self.label(o, "拖动标题 · F9 隐藏 · Ctrl+F9 穿透 · Ctrl+F10 退出 · Ctrl+[ ] 缩放",
+        self.label(o, f"{VERSION} · 拖动标题 · F9 隐藏 · Ctrl+F9 穿透 · Ctrl+F10 退出 · Ctrl+[ ] 缩放",
                    self.f_small, "#6b4d5e", BG).pack(fill="x", pady=(6, 0))
         grip = tk.Label(o, text="◢", font=self.f_small, fg=DIM, bg=BG, cursor="size_nw_se")
         grip.pack(anchor="e")
@@ -1247,7 +1248,7 @@ class Overlay:
                         wdg.bind("<ButtonRelease-1>", self.drag_end)
                     self.label(self.outer, "等待游戏数据…\n请确认 UE4SS 插件已加载并进入游戏",
                                self.f_body, DIM, BG).pack(pady=18)
-                    self.label(self.outer, "拖动标题 · F9 隐藏 · Ctrl+F9 穿透 · Ctrl+F10 退出 · Ctrl+[ ] 缩放",
+                    self.label(self.outer, f"{VERSION} · 拖动标题 · F9 隐藏 · Ctrl+F9 穿透 · Ctrl+F10 退出 · Ctrl+[ ] 缩放",
                                self.f_small, "#6b4d5e", BG).pack(fill="x", pady=(12, 0))
                     grip = tk.Label(self.outer, text="◢", font=self.f_small, fg=DIM, bg=BG, cursor="size_nw_se")
                     grip.pack(anchor="e")
