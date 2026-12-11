@@ -32,7 +32,7 @@ STATE_PATH = os.path.join(tempfile.gettempdir(), "pukey_overlay_state.json")
 BASE_DIR = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
 CONFIG_PATH = os.path.join(BASE_DIR, "overlay_config.json")
 GAME_PROCESS = "PUKEY_GODDESS_SHOT_TRICK-Win64-Shipping.exe"
-VERSION = "v1.4.2"
+VERSION = "v1.4.3"
 WIDTH = 392
 MIN_WIDTH = 260
 MAX_WIDTH = 560
@@ -1006,6 +1006,7 @@ class Overlay:
         head.pack(fill="x")
         title_lbl = self.label(head, "⣿ 酒诡助手", self.f_title, ACCENT, BG)
         title_lbl.pack(side="left")
+        self.label(head, f" {VERSION}", self.f_small, "#6b4d5e", BG).pack(side="left")
         stage_names = {"glass": "选杯", "bottle": "选酒组合", "rule": "改规则", "other": "探索/剧情"}
         stage_lbl = self.label(head, f"  T{d.get('turn', '?')} · {stage_names.get(adv['stage'], '等待')}",
                                self.f_small, DIM, BG)
@@ -1166,7 +1167,7 @@ class Overlay:
                 if c["hint"]:
                     self.label(o, f"   {c['hint']}", self.f_small, WARN if usable else DIM, BG).pack(fill="x")
 
-        self.label(o, f"{VERSION} · 拖动标题 · F9 隐藏 · Ctrl+F9 穿透 · Ctrl+F10 退出 · Ctrl+[ ] 缩放",
+        self.label(o, "拖动标题 · F9 隐藏 · Ctrl+F9 穿透 · Ctrl+F10 退出 · Ctrl+[ ] 缩放",
                    self.f_small, "#6b4d5e", BG).pack(fill="x", pady=(6, 0))
         grip = tk.Label(o, text="◢", font=self.f_small, fg=DIM, bg=BG, cursor="size_nw_se")
         grip.pack(anchor="e")
@@ -1239,6 +1240,7 @@ class Overlay:
                     wait_head.pack(fill="x")
                     wait_title = self.label(wait_head, "⣿ 酒诡助手", self.f_title, ACCENT, BG)
                     wait_title.pack(side="left")
+                    self.label(wait_head, f" {VERSION}", self.f_small, "#6b4d5e", BG).pack(side="left")
                     wait_close = tk.Label(wait_head, text="✕", font=self.f_small, fg=DIM, bg=BG, cursor="hand2")
                     wait_close.pack(side="right", padx=(6, 0))
                     wait_close.bind("<Button-1>", lambda e: self.quit_app())
@@ -1248,7 +1250,7 @@ class Overlay:
                         wdg.bind("<ButtonRelease-1>", self.drag_end)
                     self.label(self.outer, "等待游戏数据…\n请确认 UE4SS 插件已加载并进入游戏",
                                self.f_body, DIM, BG).pack(pady=18)
-                    self.label(self.outer, f"{VERSION} · 拖动标题 · F9 隐藏 · Ctrl+F9 穿透 · Ctrl+F10 退出 · Ctrl+[ ] 缩放",
+                    self.label(self.outer, "拖动标题 · F9 隐藏 · Ctrl+F9 穿透 · Ctrl+F10 退出 · Ctrl+[ ] 缩放",
                                self.f_small, "#6b4d5e", BG).pack(fill="x", pady=(12, 0))
                     grip = tk.Label(self.outer, text="◢", font=self.f_small, fg=DIM, bg=BG, cursor="size_nw_se")
                     grip.pack(anchor="e")
