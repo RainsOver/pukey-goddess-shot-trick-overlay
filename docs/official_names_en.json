@@ -1,0 +1,51 @@
+{
+  "_source": "harvested from PUKEY GODDESS SHOT TRICK 1.0.1 running with -culture=en (UE4SS bridge F8 DB dump)",
+  "cards": {
+    "1": "Check",
+    "2": "Double-Fist",
+    "3": "Cool Off",
+    "4": "Demon's Blessing",
+    "5": "Bell of Confusion",
+    "6": "Breakthrough",
+    "7": "Doping",
+    "8": "Heaven or Hell",
+    "9": "Pukey Kiss",
+    "10": "Resetting Shot",
+    "101": "Demon's Liver Lv. 1",
+    "102": "Demon's Liver Lv. 2",
+    "103": "Demon's Liver Lv. 3",
+    "104": "Demon's Liver Lv. MAX",
+    "201": "Bad Buzz Lv. 1",
+    "202": "Bad Buzz Lv. 2",
+    "203": "Bad Buzz Lv. 3",
+    "204": "Bad Buzz Lv. MAX"
+  },
+  "drinks": {
+    "10": {"name": "Hellmouth", "abv": 1},
+    "20": {"name": "Hellquila", "abv": 5},
+    "30": {"name": "Water", "abv": -3},
+    "40": {"name": "Hellspirytus", "abv": 9},
+    "50": {"name": "Lucifabsinthe", "abv": 1, "sin": "Pride"},
+    "60": {"name": "Belphemead", "abv": 1, "sin": "Sloth"},
+    "70": {"name": "Asmoretto", "abv": 1, "sin": "Lust"},
+    "80": {"name": "Satavodka", "abv": 5, "sin": "Wrath"},
+    "90": {"name": "Mammotreau", "abv": 5, "sin": "Greed"},
+    "100": {"name": "Leviavit", "abv": 5, "sin": "Envy"},
+    "110": {"name": "Beelzebourbon", "abv": 5, "sin": "Gluttony"},
+    "120": {"name": "Astaquila", "abv": 1, "sin": "rule-only"}
+  },
+  "drink_to_card": {
+    "Lucifabsinthe": "Heaven or Hell",
+    "Belphemead": "Bell of Confusion",
+    "Asmoretto": "Pukey Kiss",
+    "Mammotreau": "Demon's Blessing",
+    "Satavodka": "Breakthrough",
+    "Leviavit": "Resetting Shot",
+    "Beelzebourbon": "Doping"
+  },
+  "rules_guide_en": [
+    "Double", "Triple", "Water Chaser", "Hellspirytus", "Astaquila", "Chaos Trick",
+    "Sudden Death", "Brain Fog", "Armageddon", "Limit", "Demon's Decree", "Last Call",
+    "Hangover", "Femme's Blessing", "Trick Tax"
+  ]
+}

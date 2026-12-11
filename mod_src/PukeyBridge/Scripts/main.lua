@@ -822,6 +822,17 @@ local function db_dump()
             end
         end
     end
+    local fams = safe(function() return FindAllOf("BCS_FamSkillItemDataAsset") end)
+    table.insert(lines, "--- fam skills: " .. tostring(fams and #fams or 0))
+    if fams then
+        for _, r in ipairs(fams) do
+            if valid(r) then
+                table.insert(lines, string.format("id=%s name=%s full=%s",
+                    tostring(get(r, "SkillItemID")), tostring(ftext(r, "ItemName")),
+                    tostring(fullname(r))))
+            end
+        end
+    end
     local f = io.open(OUT_DB, "w")
     if f then f:write(table.concat(lines, "\n")) f:close() end
     print("[PukeyBridge] db dump -> " .. OUT_DB)
