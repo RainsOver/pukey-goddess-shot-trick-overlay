@@ -32,7 +32,7 @@ STATE_PATH = os.path.join(tempfile.gettempdir(), "pukey_overlay_state.json")
 BASE_DIR = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
 CONFIG_PATH = os.path.join(BASE_DIR, "overlay_config.json")
 GAME_PROCESS = "PUKEY_GODDESS_SHOT_TRICK-Win64-Shipping.exe"
-VERSION = "v1.7.0"
+VERSION = "v1.7.1"
 WIDTH = 392
 MIN_WIDTH = 260
 MAX_WIDTH = 560
@@ -392,17 +392,17 @@ CARD_INFO = {
     5: ("错乱之钟", "让恶魔一次喝两杯", "Bell of Confusion", "Makes Femme drink two glasses."),
     6: ("碎杯破局", "打碎酒杯，跳过本轮饮酒", "Breakthrough", "Smashes a glass so you skip this round's drink."),
     7: ("兴奋剂", "获得恶魔之肝，降低醉意增长", "Doping", "Gain Demon's Liver, reducing intoxication gain."),
-    8: ("天堂地狱", "把一杯酒变成水或地狱烈酒", "Heaven or Hell", "Coin flip: turn a glass into Water or Hellspirytus."),
+    8: ("天堂地狱", "把一杯酒变成水或地狱生命之水", "Heaven or Hell", "Coin flip: turn a glass into Water or Hellspirytus."),
     9: ("呕吐之吻", "把自身醉意转移给对方", "Pukey Kiss", "Transfers your intoxication to Femme."),
     10: ("重置一饮", "把手牌换成随机新牌", "Resetting Shot", "Replaces your hand with random cards."),
     101: ("恶魔之肝 Lv.1", "被动：降低醉意增长", "Demon's Liver Lv. 1", "Passive: reduces intoxication gain."),
     102: ("恶魔之肝 Lv.2", "被动：降低醉意增长", "Demon's Liver Lv. 2", "Passive: reduces intoxication gain."),
     103: ("恶魔之肝 Lv.3", "被动：降低醉意增长", "Demon's Liver Lv. 3", "Passive: reduces intoxication gain."),
     104: ("恶魔之肝 MAX", "被动：降低醉意增长", "Demon's Liver MAX", "Passive: reduces intoxication gain."),
-    201: ("坏嗡嗡 Lv.1", "负面：喝酒时醉意增加更多", "Bad Buzz Lv. 1", "Bad card: drinks raise your intoxication more."),
-    202: ("坏嗡嗡 Lv.2", "负面：喝酒时醉意增加更多", "Bad Buzz Lv. 2", "Bad card: drinks raise your intoxication more."),
-    203: ("坏嗡嗡 Lv.3", "负面：喝酒时醉意增加更多", "Bad Buzz Lv. 3", "Bad card: drinks raise your intoxication more."),
-    204: ("坏嗡嗡 MAX", "负面：喝酒时醉意增加更多", "Bad Buzz MAX", "Bad card: drinks raise your intoxication more."),
+    201: ("烂醉 Lv.1", "负面：喝酒时醉意 +2", "Bad Buzz Lv. 1", "Bad card: drinks give +2 intoxication."),
+    202: ("烂醉 Lv.2", "负面：喝酒时醉意 +2", "Bad Buzz Lv. 2", "Bad card: drinks give +2 intoxication."),
+    203: ("烂醉 Lv.3", "负面：喝酒时醉意 +2", "Bad Buzz Lv. 3", "Bad card: drinks give +2 intoxication."),
+    204: ("烂醉 MAX", "负面：喝酒时醉意 +2", "Bad Buzz MAX", "Bad card: drinks give +2 intoxication."),
 }
 
 FAMRULE_INFO = {
@@ -420,14 +420,17 @@ DRINK_CN2EN = {
     "阿斯莫德杏仁酒": "Asmoretto", "玛门君度": "Mammotreau",
     "撒旦伏特加": "Satavodka", "利维坦阿夸维特": "Leviavit",
     "别西卜波本": "Beelzebourbon", "地狱之口": "Hellmouth",
-    "地狱龙舌兰": "Hellquila", "地狱烈酒": "Hellspirytus",
-    "水": "Water", "阿斯塔奎拉": "Astaquila",
+    "地狱龙舌兰": "Hellquila", "地狱生命之水": "Hellspirytus",
+    "地狱烈酒": "Hellspirytus",
+    "水": "Water", "阿斯塔龙舌兰": "Astaquila", "阿斯塔奎拉": "Astaquila",
     "地狱味美思": "Hellmouth",
 }
 
 CARD_ZH2EN = {v[0]: v[2] for v in CARD_INFO.values()}
 CARD_ZH2EN.update({"烂醉 Lv.1": "Bad Buzz Lv. 1", "烂醉 Lv.2": "Bad Buzz Lv. 2",
                    "烂醉 Lv.3": "Bad Buzz Lv. 3", "烂醉 MAX": "Bad Buzz MAX",
+                   "坏嗡嗡 Lv.1": "Bad Buzz Lv. 1", "坏嗡嗡 Lv.2": "Bad Buzz Lv. 2",
+                   "坏嗡嗡 Lv.3": "Bad Buzz Lv. 3", "坏嗡嗡 MAX": "Bad Buzz MAX",
                    "恶魔之肝 Lv.1": "Demon's Liver Lv. 1", "恶魔之肝 Lv.2": "Demon's Liver Lv. 2",
                    "恶魔之肝 Lv.3": "Demon's Liver Lv. 3", "恶魔之肝 MAX": "Demon's Liver MAX"})
 
@@ -435,8 +438,8 @@ RULE_EN = {
     "双倍": ("Double", "ABV ×2 and coins ×2; Femme's next rule comes faster."),
     "三倍": ("Triple", "ABV ×3 and coins ×3; Femme's next rule comes next turn."),
     "酒后水": ("Water Chaser", "Adds Water (ABV -3) to the drink options."),
-    "地狱烈酒": ("Hellspirytus", "Adds Hellspirytus (ABV 9) to the drink options."),
-    "阿斯塔奎拉": ("Astaquila", "Halves Femme's intoxication and adds Astaquila with that ABV."),
+    "地狱生命之水": ("Hellspirytus", "Adds Hellspirytus (ABV 9) to the drink options."),
+    "阿斯塔龙舌兰": ("Astaquila", "Halves Femme's intoxication and adds Astaquila with that ABV."),
     "混沌诡计": ("Chaos Trick", "Turns every card in your hand into a random card."),
     "殊死一搏": ("Sudden Death", "Only drinks with ABV 5+ can be offered."),
     "脑雾": ("Brain Fog", "Your cards need 20 more intoxication to use."),
@@ -559,17 +562,17 @@ RULES = [
      "base": 95, "tags": ["abv_up", "coin_up"]},
     {"keys": ["水追", "酒后水", "water chaser", "chaser", "水"], "name": "酒后水", "desc": "酒单加入水（默认 -3），可以降醉",
      "base": 10, "tags": ["water"]},
-    {"keys": ["地狱烈酒", "hellspirytus"], "name": "地狱烈酒", "desc": "酒单加入地狱烈酒（默认 9 度）",
+    {"keys": ["地狱生命之水", "地狱烈酒", "hellspirytus"], "name": "地狱生命之水", "desc": "酒单加入地狱生命之水（默认 9 度）",
      "base": 75, "tags": ["abv_up", "high_only"]},
-    {"keys": ["阿斯塔", "astaquila"], "name": "阿斯塔奎拉", "desc": "梵的醉意减半，并加入等量度数的阿斯塔奎拉",
+    {"keys": ["阿斯塔", "astaquila"], "name": "阿斯塔龙舌兰", "desc": "梵的醉意减半，并加入等量度数的阿斯塔龙舌兰",
      "base": 65, "tags": ["fam_down"]},
-    {"keys": ["混沌诡计", "混乱把戏", "混沌", "混乱", "chaos", "把戏"], "name": "混沌诡计", "desc": "手牌全部随机替换（不含恶魔之肝/坏嗡嗡）",
+    {"keys": ["混沌诡计", "混乱把戏", "混沌", "混乱", "chaos", "把戏"], "name": "混沌诡计", "desc": "手牌全部随机替换（不含恶魔之肝/烂醉）",
      "base": 60, "tags": ["cards"]},
     {"keys": ["殊死一搏", "突然死亡", "骤死", "猝死", "sudden"], "name": "殊死一搏", "desc": "本回合只提供 5 度以上的饮品",
      "base": 75, "tags": ["abv_up", "high_only"]},
     {"keys": ["脑雾", "brain fog", "brain"], "name": "脑雾", "desc": "所有卡牌所需醉意 +20",
      "base": 80, "tags": ["cards"]},
-    {"keys": ["末日", "armageddon"], "name": "末日", "desc": "本回合只提供水（-3）和地狱烈酒（9）",
+    {"keys": ["末日", "armageddon"], "name": "末日", "desc": "本回合只提供水（-3）和地狱生命之水（9）",
      "base": 85, "tags": ["abv_up", "high_only"]},
     {"keys": ["限制", "limit"], "name": "限制", "desc": "本回合只能使用随机一种卡牌",
      "base": 80, "tags": ["cards", "limit"]},
@@ -577,7 +580,7 @@ RULES = [
      "desc": "梵喝酒反而降低她的醉意（机制反转）", "base": 95, "tags": ["fam_down"]},
     {"keys": ["终杯宣告", "终杯", "最后召唤", "最后通牒", "last call", "最后"], "name": "终杯宣告",
      "desc": "法姆只能被超醉击败；非超醉会恢复为醉酒度上限-6", "base": 70, "tags": ["lastcall"]},
-    {"keys": ["宿醉", "hangover"], "name": "宿醉", "desc": "随机一张手牌变成坏嗡嗡（Bad Buzz）",
+    {"keys": ["宿醉", "hangover"], "name": "宿醉", "desc": "随机一张手牌变成「烂醉」（Bad Buzz）",
      "base": 55, "tags": ["cards"]},
     {"keys": ["梵的祝福", "祝福", "femme's blessing", "femme’s blessing", "blessing"], "name": "梵的祝福",
      "desc": "你的醉意上限 -10，除非你喝的酒比梵更烈", "base": 60, "tags": ["player_max_down"]},
@@ -600,6 +603,11 @@ def valid_rule_name(name):
 
 def match_rule(name):
     low = str(name or "").lower()
+    # 先精确匹配，避免「地狱生命之水」被「水」抢先匹配成「酒后水」
+    for r in RULES:
+        for k in r["keys"]:
+            if k.lower() == low:
+                return r
     for r in RULES:
         for k in r["keys"]:
             if k.lower() in low:
@@ -1167,8 +1175,10 @@ def build_advice(d, goal=None, reveal=True):
             hint = T("酒杯组合不理想时重抽", "Reroll when the combo is bad")
         elif cid == 5:
             hint = T("干扰选杯 / 逼对手多喝", "Disrupt glass picks / force her to drink more")
-        elif cid in (101, 102, 103, 104, 201, 202, 203, 204):
+        elif cid in (101, 102, 103, 104):
             hint = T("强化卡（被动）", "Passive upgrade")
+        elif cid in (201, 202, 203, 204):
+            hint = T("负面卡：喝酒时醉意 +2", "Bad card: +2 intoxication when drinking")
         if mode == "cooloff3" and cid == 3:
             hint = T("自我亵渎：本局用满 3 次冷静（上限会永久 -3×3）",
                      "Self-Pollution: use Cool Off 3 times this match (max -3x3 permanently)")

@@ -111,19 +111,19 @@
     },
     "201": {
       "name": "Bad Buzz Lv. 1",
-      "desc": "Bad card: drinks raise your intoxication more."
+      "desc": "Bad card: drinks give +2 intoxication."
     },
     "202": {
       "name": "Bad Buzz Lv. 2",
-      "desc": "Bad card: drinks raise your intoxication more."
+      "desc": "Bad card: drinks give +2 intoxication."
     },
     "203": {
       "name": "Bad Buzz Lv. 3",
-      "desc": "Bad card: drinks raise your intoxication more."
+      "desc": "Bad card: drinks give +2 intoxication."
     },
     "204": {
       "name": "Bad Buzz MAX",
-      "desc": "Bad card: drinks raise your intoxication more."
+      "desc": "Bad card: drinks give +2 intoxication."
     }
   },
   "rules": {
@@ -139,11 +139,11 @@
       "name": "Water Chaser",
       "desc": "Adds Water (ABV -3) to the drink options."
     },
-    "地狱烈酒": {
+    "地狱生命之水": {
       "name": "Hellspirytus",
       "desc": "Adds Hellspirytus (ABV 9) to the drink options."
     },
-    "阿斯塔奎拉": {
+    "阿斯塔龙舌兰": {
       "name": "Astaquila",
       "desc": "Halves Femme's intoxication and adds Astaquila with that ABV."
     },
@@ -305,8 +305,10 @@
     "别西卜波本": "Beelzebourbon",
     "地狱之口": "Hellmouth",
     "地狱龙舌兰": "Hellquila",
+    "地狱生命之水": "Hellspirytus",
     "地狱烈酒": "Hellspirytus",
     "水": "Water",
+    "阿斯塔龙舌兰": "Astaquila",
     "阿斯塔奎拉": "Astaquila",
     "地狱味美思": "Hellmouth"
   },

@@ -1,4 +1,4 @@
-# PukeyOverlay 中英对照表（v1 草案，待确认）
+﻿# PukeyOverlay 中英对照表（v1 草案，待确认）
 
 > 卡名/酒名来自游戏内 FText（`-culture=en` 实测导出）；梵诡名来自英文攻略并与游戏内实测对照；
 > 结局名来自英文攻略（游戏内没有可读的结局名 FText，只有结局 ID）。
@@ -77,11 +77,11 @@
 | 5 | 错乱之钟 | **Bell of Confusion** | Makes Femme drink two glasses. | ⚠ 现写「干涉选杯/逼对手多喝」→ 应改为「让恶魔一次喝两杯」 |
 | 6 | 碎杯破局 | **Breakthrough** | Smashes a glass so you don't drink that turn. | 打碎酒杯，跳过本轮饮酒 ✓ |
 | 7 | 兴奋剂 | **Doping** | Gives you Demon's Liver, reducing intoxication gain. | ⚠ 现写「短时间强化」→ 应改为「获得恶魔之肝，降低醉意增长」 |
-| 8 | 天堂地狱 | **Heaven or Hell** | Coins flip: turns a glass into Water or Hellspirytus. | 把一杯酒变成水或地狱烈酒 ✓ |
+| 8 | 天堂地狱 | **Heaven or Hell** | Coins flip: turns a glass into Water or Hellspirytus. | 把一杯酒变成水或地狱生命之水 ✓ |
 | 9 | 呕吐之吻 | **Pukey Kiss** | Transfers your intoxication to Femme. | 把自身醉意转移给对方 ✓ |
 | 10 | 重置一饮 | **Resetting Shot** | Replaces your hand with different cards. | ⚠ 现写「重抽本轮酒杯」→ 应改为「把手牌换成随机新牌」 |
 | 101–104 | 恶魔之肝 Lv.1–MAX | **Demon's Liver Lv.1–MAX** | Passive: reduces intoxication gain. | 被动/强化 ✓ |
-| 201–204 | 坏嗡嗡 Lv.1–MAX | **Bad Buzz Lv.1–MAX** | Bad card: drinks raise your intoxication more. | 烂醉 → 官方名 Bad Buzz，「坏嗡嗡」 |
+| 201–204 | 烂醉 Lv.1–MAX | **Bad Buzz Lv.1–MAX** | Bad card: drinks give +2 intoxication. | 游戏内中文是「烂醉」（旧写法「坏嗡嗡」） |
 
 ## 3. 酒（官方英文名 + 度数，游戏内实测）
 
@@ -96,9 +96,9 @@
 | **Beelzebourbon** | 别西卜波本 | 5 | Gluttony | Doping |
 | **Hellmouth** | 地狱之口 | 1 | — | — |
 | **Hellquila** | 地狱龙舌兰 | 5 | — | — |
-| **Hellspirytus** | 地狱烈酒 | 9 | — | — |
+| **Hellspirytus** | 地狱生命之水 | 9 | — | — |
 | **Water** | 水 | −3 | — | — |
-| **Astaquila** | 阿斯塔奎拉 | 1 | 规则专用 | — |
+| **Astaquila** | 阿斯塔龙舌兰 | 1 | 规则专用 | — |
 
 ## 4. 梵诡（规则）
 
@@ -107,8 +107,8 @@
 | 双倍 | **Double** | Every drink's ABV is doubled; coins earned/spent doubled; next rule comes faster. |
 | 三倍 | **Triple** | ABV and coins tripled; next rule on the next turn. |
 | 酒后水 | **Water Chaser** | Adds Water (−3) to the drink options. |
-| 地狱烈酒 | **Hellspirytus** | Adds Hellspirytus (ABV 9) to the options. |
-| 阿斯塔奎拉 | **Astaquila** | Halves Femme's intoxication, adds Astaquila with that ABV. |
+| 地狱生命之水 | **Hellspirytus** | Adds Hellspirytus (ABV 9) to the options. |
+| 阿斯塔龙舌兰 | **Astaquila** | Halves Femme's intoxication, adds Astaquila with that ABV. |
 | 混沌诡计 | **Chaos Trick** | Every card in your hand becomes a random card (never Demon's Liver/Bad Buzz). |
 | 殊死一搏 | **Sudden Death** | Only drinks with ABV 5+ can be offered. |
 | 脑雾 | **Brain Fog** | Cards need 20 more intoxication to use. |
@@ -156,3 +156,5 @@
 3. **结局英文名**：游戏内没有可读的结局名 FText，只能用攻略写法；如果英文版玩家有游戏内截图能确认，之后可校准。
 4. **人物名**：用 **Femme**（游戏内 Femme Soule），不用 Famm/法姆。
 5. **语言切换**：自动跟随游戏语言（英文游戏→英文界面），另提供手动切换行 `Language: 中文 / English`，接受吗？
+
+

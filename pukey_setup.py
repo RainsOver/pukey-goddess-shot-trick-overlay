@@ -94,7 +94,7 @@ if LANG == "en":
     messagebox.showinfo, messagebox.showerror, messagebox.showwarning = _wrap(_info), _wrap(_err), _wrap(_warn)
 
 APP_TITLE = TR("酒诡助手 安装程序")
-APP_VERSION = "v1.7.0"
+APP_VERSION = "v1.7.1"
 GAME_EXE = "PUKEY_GODDESS_SHOT_TRICK-Win64-Shipping.exe"
 GAME_SUB = os.path.join("PUKEY_GODDESS_SHOT_TRICK", "PUKEY_GODDESS_SHOT_TRICK", "Binaries", "Win64")
 APP_FOLDER = "PukeyOverlay"
