@@ -55,7 +55,7 @@
 - 浮窗内置中文/英文，并支持**社区语言包**：
   - 游戏是中文 → 中文；其他语言 → 有 `lang/<代码>.json` 就用它，没有就回退英文；
 - 语言包放在浮窗同目录的 `lang/` 文件夹，格式与模板见 `LOCALIZATION.md` 和 `lang/en.json`；
-- 安装器 `PukeySetup.exe` 中/英双语（按系统语言自动选择）；
+- 安装器 `PukeyOverlay-Setup.exe` 中/英双语（按系统语言自动选择）；
 - 欢迎提 PR 添加你所在语言的翻译。
 
 ![English setup](screenshots/setup_en.png)
@@ -90,9 +90,9 @@
 
 ## 2. 安装（推荐：一键安装）
 
-只需要下载 **`PukeySetup.exe`**（一个文件，已内含 UE4SS v4.0.0、PukeyBridge 和浮窗程序）：
+只需要下载 **`PukeyOverlay-Setup.exe`**（一个文件，已内含 UE4SS v4.0.0、PukeyBridge 和浮窗程序）：
 
-1. **先关闭游戏**，双击 `PukeySetup.exe`；
+1. **先关闭游戏**，双击 `PukeyOverlay-Setup.exe`；
 2. 程序会自动找到 Steam 里的游戏目录（找不到就点「浏览」，选到
    `...\PUKEY_GODDESS_SHOT_TRICK\PUKEY_GODDESS_SHOT_TRICK\Binaries\Win64`）；
    **浮窗安装位置**默认是游戏目录下的 `PukeyOverlay` 文件夹，也可以点「浏览」换成任意目录
@@ -104,7 +104,7 @@
    - 在桌面创建 **PukeyOverlay** 快捷方式（图标就是游戏图标）
 4. 以后每次：**从 Steam 正常启动游戏 → 双击桌面的 PukeyOverlay** 就行。
 
-> 游戏目录在 Program Files 下、提示没有写入权限时，右键 `PukeySetup.exe` →「以管理员身份运行」。
+> 游戏目录在 Program Files 下、提示没有写入权限时，右键 `PukeyOverlay-Setup.exe` →「以管理员身份运行」。
 > 如果 Windows Defender 拦了 exe，选「仍要运行」（未签名自用程序）。
 
 <details>
@@ -298,6 +298,9 @@ python -m PyInstaller --noconfirm --clean --onefile --windowed --name PukeyOverl
 copy dist\PukeyOverlay.exe .\PukeyOverlay.exe
 ```
 
+> 发布 Release 时把安装器命名为 `PukeyOverlay-Setup.exe` 上传：GitHub 资产列表按**文件名排序**，
+> 这样安装器会排在 `PukeyOverlay.exe` 前面，避免新手只下载第一个文件。
+
 ---
 
 ## 5. 已知限制
@@ -314,10 +317,10 @@ copy dist\PukeyOverlay.exe .\PukeyOverlay.exe
 
 浮窗标题「酒诡助手」右边会显示当前版本号（例如 `v1.4.3`），先用它确认自己是不是旧版。
 
-### 方法一：重新运行最新的 PukeySetup.exe（推荐，插件和浮窗都会更新）
+### 方法一：重新运行最新的 PukeyOverlay-Setup.exe（推荐，插件和浮窗都会更新）
 
 1. **先关闭游戏**（浮窗可以留着）；
-2. 双击新版 `PukeySetup.exe`：
+2. 双击新版 `PukeyOverlay-Setup.exe`：
    - 游戏目录会自动识别；
    - **浮窗安装位置会自动填上次的路径**（安装器会记住，也可以手动改）；
 3. 点「开始安装」。它会覆盖 UE4SS、PukeyBridge 插件和浮窗 exe，但**保留**：

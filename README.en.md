@@ -19,10 +19,10 @@ The overlay sits next to the game window and shows:
 
 ## Install (one file)
 
-Download **`PukeySetup.exe`** from Releases. It bundles UE4SS v4.0.0, the PukeyBridge mod and the overlay.
+Download **`PukeyOverlay-Setup.exe`** from Releases. It bundles UE4SS v4.0.0, the PukeyBridge mod and the overlay.
 
 1. Close the game.
-2. Run `PukeySetup.exe` (the installer UI is currently Chinese; it auto-detects the game folder —
+2. Run `PukeyOverlay-Setup.exe` (the installer UI is currently Chinese; it auto-detects the game folder —
    pink **开始安装** button = Install).
 3. Pick where the overlay should live (default: `<game>\Binaries\Win64\PukeyOverlay`) and click install.
 4. A desktop shortcut **PukeyOverlay** is created.
@@ -66,4 +66,4 @@ See `docs/i18n_glossary.md` for the full Chinese/English term table.
 - Selection: Chinese game -> Chinese; English game -> English; other languages -> use `lang/<code>.json` if present, otherwise fall back to English.
 - Language files live in `lang/` next to `PukeyOverlay.exe`. Copy `lang/en.json` to `lang/<code>.json`, translate the values (keep the keys), set `"name"`.
 - Format and contribution guide: `docs/LOCALIZATION.md`.
-- The installer (`PukeySetup.exe`) is Chinese/English, chosen automatically from the system language.
+- The installer (`PukeyOverlay-Setup.exe`) is Chinese/English, chosen automatically from the system language.
