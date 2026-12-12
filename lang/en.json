@@ -186,112 +186,119 @@
     "诡计税": {
       "name": "Trick Tax",
       "desc": "Using Drunken Deception cards costs coins."
+    },
+    "炼狱七宗罪": {
+      "name": "Inferno Seven",
+      "desc": "Special sin drinks appear twice as often."
     }
   },
   "endings": {
     "perdition": {
       "name": "Perdition",
       "type": "Bad",
-      "hint": "Burn all candles, then lose one more match",
+      "hint": "Lose one more match at 0 LP",
       "steps": [
-        "Drop LP to 0",
+        "Drain your LP to 0 (Lv.1-2 start at 0)",
         "Lose one more drinking match"
       ]
     },
     "lussuria": {
       "name": "Lussuria",
       "type": "Bad",
-      "hint": "After Level 3, enter her room the 3rd time (2nd is safe)",
+      "hint": "Overkill Femme at Story Lv.3/4, then stay in the back room 3 times",
       "steps": [
-        "Win by Overkill to unlock the room",
-        "1st visit: Lust upgrade + Goddess Fragment prerequisite",
-        "3rd visit triggers the ending (don't over-enter)"
-      ]
-    },
-    "cocytus": {
-      "name": "Cocytus",
-      "type": "Bad",
-      "hint": "3 Cursed Souls + Silver Key + Golden Key → choose to open the door",
-      "steps": [
-        "After losing duels, take 3 Cursed Souls from the restroom mirror",
-        "Hold Silver Key + Golden Key",
-        "Choose \"Open the door\""
-      ]
-    },
-    "darling_died": {
-      "name": "Darling Died",
-      "type": "Bad",
-      "hint": "Lose by Overkill, then take the stairs (50%/5%)",
-      "steps": [
-        "With a candle left, push yourself 10+ over your max and lose",
-        "After waking in the restroom, take the stairs"
-      ]
-    },
-    "self_pollution": {
-      "name": "Self-Pollution",
-      "type": "Bad",
-      "hint": "Use Cool Off 3 times in one match",
-      "steps": [
-        "Use Cool Off 3 times in a single match",
-        "Let your character fall first"
-      ]
-    },
-    "pandora": {
-      "name": "Pandora's Box",
-      "type": "Bad",
-      "hint": "View three paintings in order: Femme's room → restroom → by the armor",
-      "steps": [
-        "Inspect the painting in Femme's room on your first visit",
-        "Inspect the restroom painting",
-        "Inspect the painting beside the armor in the bar"
-      ]
-    },
-    "hell_within": {
-      "name": "Behold, Hell Is Within You",
-      "type": "Bad",
-      "hint": "Fail the Close Hell route",
-      "steps": [
-        "Choose \"Close Hell\" without the Goddess Fragment",
-        "Or, with the fragment, choose \"Fear the pain of reality\" in the memory"
+        "Win by Overkill at Story Level 3 or 4",
+        "In the bar, inspect the door behind the counter, choose \"Stay here\"",
+        "Do it 3 times total (persists across runs; challenge mode doesn't count)"
       ]
     },
     "stars": {
       "name": "Riveder le Stelle",
       "type": "True?",
-      "hint": "Silver + Golden Key, Cursed Souls < 3 → choose to open the door",
+      "hint": "Silver + Golden Key, fewer than 3 Cursed Souls → choose to open the door",
       "steps": [
         "Hold Silver Key + Golden Key",
-        "Have fewer than 3 Cursed Souls",
-        "Choose \"Open the door\""
+        "Do NOT collect all 3 Cursed Souls (0-2 is fine)",
+        "At the Level-3 crossroads, choose \"Open the door\""
+      ]
+    },
+    "im_in": {
+      "name": "I'm In",
+      "type": "Bad",
+      "hint": "All 3 Cursed Souls in one run + both keys → choose to open the door",
+      "steps": [
+        "Be Lv.10+ with 3 LP; lose 3 matches in the same run to reach the restroom",
+        "Absorb Cursed Souls I → II → III (10c each)",
+        "Hold Silver + Golden Key and choose \"Open the door\""
+      ]
+    },
+    "darling_died": {
+      "name": "Darling Died",
+      "type": "Bad",
+      "hint": "Lose by Overkill with LP, then take the stairs (high chance the first time)",
+      "steps": [
+        "At Lv.3+ (LP ≥ 1), push yourself 10+ over your max and lose",
+        "On the steep restroom stairs the ending can trigger (rate drops after the first unlock)"
+      ]
+    },
+    "self_pollution": {
+      "name": "Self-Pollution",
+      "type": "Bad",
+      "hint": "Lower your max intoxication to 0",
+      "steps": [
+        "Keep using \"Cool Off\" (-3/-2/-1 to max, permanent for the run)",
+        "Don't upgrade Cool Off or buy max-up souls; \"Femme's Blessing\" also helps (-10)",
+        "The ending triggers when your max reaches 0"
+      ]
+    },
+    "pandora": {
+      "name": "Pandora's Box",
+      "type": "Bad",
+      "hint": "View 3 paintings in strict order: back room → restroom → armor",
+      "steps": [
+        "Overkill-win at Lv.3/4, inspect the 1st painting in the back room",
+        "Inspect the 2nd painting in the restroom",
+        "After a win, inspect the 3rd painting by the armor in the bar (wrong order = blank canvas)"
+      ]
+    },
+    "hell_within": {
+      "name": "Behold, Hell Is Within You",
+      "type": "Bad",
+      "hint": "Choose Close Hell, then back out at the key choice",
+      "steps": [
+        "With the Goddess Fragment: choose \"Fear the pain of reality\" at the memory",
+        "Without it: the option appears only after seeing Riveder once; choose \"Close Hell\"",
+        "Take the Close Hell branch at the Level-3 crossroads"
       ]
     },
     "goddess": {
       "name": "Goddess Regained",
       "type": "True",
-      "hint": "All 3 keys → Close Hell → Swallow the pain → Close again",
+      "hint": "3 keys → Close Hell → swallow the pain → close again at the finale",
       "steps": [
         "Collect Silver Key / Golden Key / Goddess Fragment",
-        "Choose \"Close Hell\" and endure the memory (swallow the pain)",
-        "Win the final match, then choose \"Close Hell\" again"
+        "After 3 wins at Level 3, choose \"Close Hell\", then \"Swallow the pain of reality\"",
+        "Win the 3 Level-4 finales; at the final choice pick \"Close Hell\""
       ]
     },
     "paradise": {
       "name": "Paradise Lost",
       "type": "Happy",
-      "hint": "At the same final choice, pick \"Keep toasting\"",
+      "hint": "With 3 keys, pick \"Keep toasting\" at the final choice",
       "steps": [
-        "Hold all 3 keys",
-        "At the final choice, pick \"Keep toasting\""
+        "Hold all 3 keys and win the Level-4 final battle",
+        "At the final choice, pick \"Keep toasting\"",
+        "Unlocks the challenge mode \"99 Showdowns in Hell\""
       ]
     },
     "toast": {
       "name": "A Toast to Hell",
       "type": "Happy",
-      "hint": "After Paradise Lost, clear \"99 Showdowns in Hell\"",
+      "hint": "Clear the challenge mode \"99 Showdowns in Hell\"",
       "steps": [
         "Unlock Paradise Lost first",
-        "Enter \"99 Showdowns in Hell\" from the title",
-        "Clear that mode"
+        "Enter the challenge mode (Level 5) from the title",
+        "Reach round 99 (you can pay 400/800 coins to skip +5/+10 rounds)"
       ]
     }
   },

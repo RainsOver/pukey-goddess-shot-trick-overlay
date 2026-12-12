@@ -1,4 +1,4 @@
-﻿# PukeyOverlay 中英对照表（v1 草案，待确认）
+# PukeyOverlay 中英对照表（v1 草案，待确认）
 
 > 卡名/酒名来自游戏内 FText（`-culture=en` 实测导出）；梵诡名来自英文攻略并与游戏内实测对照；
 > 结局名来自英文攻略（游戏内没有可读的结局名 FText，只有结局 ID）。
@@ -122,16 +122,18 @@
 
 ## 5. 结局（11 个）
 
+> 英文名按 Steam 成就页（hidden achievements）核对；「Cocytus」是成就 #33（首次输后进厕所），不是结局。
+
 | 中文 | 英文 | 类型 |
 | --- | --- | --- |
 | 永劫沉沦 | **Perdition** | 坏 |
 | 为你沉醉 | **Lussuria** | 坏 |
-| 极寒冰狱 | **Cocytus** | 坏 |
+| 重见繁星 | **Riveder le Stelle** | 伪真（TRUE?） |
+| 进来了～ | **I'm In** | 坏 |
 | 甜心已死 | **Darling Died** | 坏 |
 | 自我亵渎 | **Self-Pollution** | 坏 |
 | 潘多拉魔盒 | **Pandora's Box** | 坏 |
 | 心生地狱 | **Behold, Hell Is Within You** | 坏 |
-| 重见繁星 | **Riveder le Stelle** | 伪真（TRUE?） |
 | 女神重临 | **Goddess Regained** | 真 |
 | 失乐园 | **Paradise Lost** | 好 |
 | 为地狱干杯 | **A Toast to Hell** | 好 |

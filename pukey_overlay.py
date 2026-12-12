@@ -32,7 +32,7 @@ STATE_PATH = os.path.join(tempfile.gettempdir(), "pukey_overlay_state.json")
 BASE_DIR = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
 CONFIG_PATH = os.path.join(BASE_DIR, "overlay_config.json")
 GAME_PROCESS = "PUKEY_GODDESS_SHOT_TRICK-Win64-Shipping.exe"
-VERSION = "v1.7.1"
+VERSION = "v1.8.0"
 WIDTH = 392
 MIN_WIDTH = 260
 MAX_WIDTH = 560
@@ -450,54 +450,62 @@ RULE_EN = {
     "宿醉": ("Hangover", "A random card in your hand becomes Bad Buzz."),
     "梵的祝福": ("Femme's Blessing", "Your max intoxication -10 unless your drink is stronger than Femme's."),
     "诡计税": ("Trick Tax", "Using Drunken Deception cards costs coins."),
+    "炼狱七宗罪": ("Inferno Seven", "Special sin drinks appear twice as often."),
 }
 
 ENDING_EN = {
     "perdition": {"name": "Perdition", "type": "Bad",
-                  "hint": "Burn all candles, then lose one more match",
-                  "steps": ["Drop LP to 0", "Lose one more drinking match"]},
+                  "hint": "Lose one more match at 0 LP",
+                  "steps": ["Drain your LP to 0 (Lv.1-2 start at 0)",
+                            "Lose one more drinking match"]},
     "lussuria": {"name": "Lussuria", "type": "Bad",
-                 "hint": "After Level 3, enter her room the 3rd time (2nd is safe)",
-                 "steps": ["Win by Overkill to unlock the room",
-                           "1st visit: Lust upgrade + Goddess Fragment prerequisite",
-                           "3rd visit triggers the ending (don't over-enter)"]},
-    "cocytus": {"name": "Cocytus", "type": "Bad",
-                "hint": "3 Cursed Souls + Silver Key + Golden Key → choose to open the door",
-                "steps": ["After losing duels, take 3 Cursed Souls from the restroom mirror",
-                          "Hold Silver Key + Golden Key", "Choose \"Open the door\""]},
-    "darling_died": {"name": "Darling Died", "type": "Bad",
-                     "hint": "Lose by Overkill, then take the stairs (50%/5%)",
-                     "steps": ["With a candle left, push yourself 10+ over your max and lose",
-                               "After waking in the restroom, take the stairs"]},
-    "self_pollution": {"name": "Self-Pollution", "type": "Bad",
-                       "hint": "Use Cool Off 3 times in one match",
-                       "steps": ["Use Cool Off 3 times in a single match",
-                                 "Let your character fall first"]},
-    "pandora": {"name": "Pandora's Box", "type": "Bad",
-                "hint": "View three paintings in order: Femme's room → restroom → by the armor",
-                "steps": ["Inspect the painting in Femme's room on your first visit",
-                          "Inspect the restroom painting",
-                          "Inspect the painting beside the armor in the bar"]},
-    "hell_within": {"name": "Behold, Hell Is Within You", "type": "Bad",
-                    "hint": "Fail the Close Hell route",
-                    "steps": ["Choose \"Close Hell\" without the Goddess Fragment",
-                              "Or, with the fragment, choose \"Fear the pain of reality\" in the memory"]},
+                 "hint": "Overkill Femme at Story Lv.3/4, then stay in the back room 3 times",
+                 "steps": ["Win by Overkill at Story Level 3 or 4",
+                           "In the bar, inspect the door behind the counter, choose \"Stay here\"",
+                           "Do it 3 times total (persists across runs; challenge mode doesn't count)"]},
     "stars": {"name": "Riveder le Stelle", "type": "True?",
-              "hint": "Silver + Golden Key, Cursed Souls < 3 → choose to open the door",
-              "steps": ["Hold Silver Key + Golden Key", "Have fewer than 3 Cursed Souls",
-                        "Choose \"Open the door\""]},
+              "hint": "Silver + Golden Key, fewer than 3 Cursed Souls → choose to open the door",
+              "steps": ["Hold Silver Key + Golden Key",
+                        "Do NOT collect all 3 Cursed Souls (0-2 is fine)",
+                        "At the Level-3 crossroads, choose \"Open the door\""]},
+    "im_in": {"name": "I'm In", "type": "Bad",
+              "hint": "All 3 Cursed Souls in one run + both keys → choose to open the door",
+              "steps": ["Be Lv.10+ with 3 LP; lose 3 matches in the same run to reach the restroom",
+                        "Absorb Cursed Souls I → II → III (10c each)",
+                        "Hold Silver + Golden Key and choose \"Open the door\""]},
+    "darling_died": {"name": "Darling Died", "type": "Bad",
+                     "hint": "Lose by Overkill with LP, then take the stairs (high chance the first time)",
+                     "steps": ["At Lv.3+ (LP ≥ 1), push yourself 10+ over your max and lose",
+                               "On the steep restroom stairs the ending can trigger (rate drops after the first unlock)"]},
+    "self_pollution": {"name": "Self-Pollution", "type": "Bad",
+                       "hint": "Lower your max intoxication to 0",
+                       "steps": ["Keep using \"Cool Off\" (-3/-2/-1 to max, permanent for the run)",
+                                 "Don't upgrade Cool Off or buy max-up souls; \"Femme's Blessing\" also helps (-10)",
+                                 "The ending triggers when your max reaches 0"]},
+    "pandora": {"name": "Pandora's Box", "type": "Bad",
+                "hint": "View 3 paintings in strict order: back room → restroom → armor",
+                "steps": ["Overkill-win at Lv.3/4, inspect the 1st painting in the back room",
+                          "Inspect the 2nd painting in the restroom",
+                          "After a win, inspect the 3rd painting by the armor in the bar (wrong order = blank canvas)"]},
+    "hell_within": {"name": "Behold, Hell Is Within You", "type": "Bad",
+                    "hint": "Choose Close Hell, then back out at the key choice",
+                    "steps": ["With the Goddess Fragment: choose \"Fear the pain of reality\" at the memory",
+                              "Without it: the option appears only after seeing Riveder once; choose \"Close Hell\"",
+                              "Take the Close Hell branch at the Level-3 crossroads"]},
     "goddess": {"name": "Goddess Regained", "type": "True",
-                "hint": "All 3 keys → Close Hell → Swallow the pain → Close again",
+                "hint": "3 keys → Close Hell → swallow the pain → close again at the finale",
                 "steps": ["Collect Silver Key / Golden Key / Goddess Fragment",
-                          "Choose \"Close Hell\" and endure the memory (swallow the pain)",
-                          "Win the final match, then choose \"Close Hell\" again"]},
+                          "After 3 wins at Level 3, choose \"Close Hell\", then \"Swallow the pain of reality\"",
+                          "Win the 3 Level-4 finales; at the final choice pick \"Close Hell\""]},
     "paradise": {"name": "Paradise Lost", "type": "Happy",
-                 "hint": "At the same final choice, pick \"Keep toasting\"",
-                 "steps": ["Hold all 3 keys", "At the final choice, pick \"Keep toasting\""]},
+                 "hint": "With 3 keys, pick \"Keep toasting\" at the final choice",
+                 "steps": ["Hold all 3 keys and win the Level-4 final battle",
+                           "At the final choice, pick \"Keep toasting\"",
+                           "Unlocks the challenge mode \"99 Showdowns in Hell\""]},
     "toast": {"name": "A Toast to Hell", "type": "Happy",
-              "hint": "After Paradise Lost, clear \"99 Showdowns in Hell\"",
-              "steps": ["Unlock Paradise Lost first", "Enter \"99 Showdowns in Hell\" from the title",
-                        "Clear that mode"]},
+              "hint": "Clear the challenge mode \"99 Showdowns in Hell\"",
+              "steps": ["Unlock Paradise Lost first", "Enter the challenge mode (Level 5) from the title",
+                        "Reach round 99 (you can pay 400/800 coins to skip +5/+10 rounds)"]},
 }
 
 # 弃牌时的基础保留价值（越高越该留）
@@ -517,40 +525,57 @@ CARD_KEEP_VALUE = {
 }
 
 # 全结局与目标路线（mode 影响战斗内的选杯/出牌建议）
+# 顺序与游戏内结局编号一致；触发条件参考社区攻略（2026-12 核对）
 ENDINGS = [
     {"key": "perdition", "name": "永劫沉沦", "type": "坏", "mode": "lose_final",
-     "hint": "残机蜡烛耗尽后再输一场",
-     "steps": ["把 LP 掉到 0", "再输掉一场拼酒"]},
+     "hint": "LP=0 时再输一局",
+     "steps": ["把残机 LP 耗到 0（Lv.1~2 默认就是 0）", "再输掉一场拼酒"]},
     {"key": "lussuria", "name": "为你沉醉", "type": "坏", "mode": "overkill",
-     "hint": "Level 3 后第 3 次进房间（第 2 次安全）",
-     "steps": ["超醉胜利解锁房间", "第 1 次进房：色欲强化 + 女神碎片前置", "第 3 次进房触发结局（别多进）"]},
-    {"key": "cocytus", "name": "极寒冰狱", "type": "坏", "mode": "normal",
-     "hint": "3 枚受诅咒之魂 + 银钥 + 金钥 → 想开门",
-     "steps": ["输掉对决后去厕所镜子分次取 3 枚受诅咒之魂", "持有白银之钥 + 黄金之钥", "剧情选「想开门」"]},
-    {"key": "darling_died", "name": "甜心已死", "type": "坏", "mode": "lose_overkill",
-     "hint": "以超醉输掉，醒后走楼梯（50%/5%）",
-     "steps": ["蜡烛有余量时，让自己超过上限 10 点输掉", "厕所醒来选走楼梯摔死"]},
-    {"key": "self_pollution", "name": "自我亵渎", "type": "坏", "mode": "cooloff3",
-     "hint": "同一局用「冷静」3 次",
-     "steps": ["一场比赛内使用冷静 3 次", "角色先倒下触发结局"]},
-    {"key": "pandora", "name": "潘多拉魔盒", "type": "坏", "mode": "normal",
-     "hint": "按顺序看三幅画：梵房间→洗手间→盔甲旁",
-     "steps": ["首次进梵房间调查里面的画", "调查洗手间的画", "调查酒吧盔甲旁的画"]},
-    {"key": "hell_within", "name": "心生地狱", "type": "坏", "mode": "normal",
-     "hint": "封闭地狱路线失败",
-     "steps": ["无女神碎片时选「想封闭地狱」", "或有碎片后回忆选「畏惧现实的痛苦」"]},
+     "hint": "等级3/4 超醉赢后进里间留宿，累计 3 次",
+     "steps": ["主线等级 3 或 4 时以超醉（她超过上限 +10）赢下对局",
+               "回酒吧调查吧台后门进里间，对话选「继续留在这里」",
+               "累计 3 次触发（跨周目保留；99 挑战模式不算）"]},
     {"key": "stars", "name": "重见繁星", "type": "伪真", "mode": "normal",
-     "hint": "银钥 + 金钥、受诅咒之魂 <3 → 想开门",
-     "steps": ["持有白银之钥 + 黄金之钥", "受诅咒之魂少于 3 枚", "剧情选「想开门」"]},
+     "hint": "银钥 + 金钥、受诅咒之魂不足 3 枚 → 想开门",
+     "steps": ["持有白银之钥 + 黄金之钥", "不要集齐 3 阶受诅咒之魂（0~2 枚都可以）",
+               "等级3 拿回双钥匙后的分歧选「想开门」"]},
+    {"key": "im_in", "name": "进来了～", "type": "坏", "mode": "normal",
+     "hint": "单周目集齐 3 阶受诅咒之魂 + 双钥匙 → 想开门",
+     "steps": ["角色 Lv.10+ 有 3 点 LP；同一周目内输 3 局分别进厕所",
+               "按 Ⅰ→Ⅱ→Ⅲ 吸收受诅咒之魂（每阶 10 币，同周目保留）",
+               "持有银钥 + 金钥，分歧选「想开门」"]},
+    {"key": "darling_died", "name": "甜心已死", "type": "坏", "mode": "lose_overkill",
+     "hint": "有 LP 时被超醉灌倒，楼梯意外（首次概率高）",
+     "steps": ["Lv.3+（有 LP）时让自己超过上限 10 点输掉",
+               "厕所醒来进出陡峭楼梯触发（解锁一次后概率大幅降低）"]},
+    {"key": "self_pollution", "name": "自我亵渎", "type": "坏", "mode": "cooloff",
+     "hint": "把醉意上限降到 0",
+     "steps": ["反复用「冷静」压上限（每次 -3/-2/-1，同周目永久累计）",
+               "别升级冷静、别买加上限的灵魂；可配合「梵的祝福」-10",
+               "上限归零即触发"]},
+    {"key": "pandora", "name": "潘多拉魔盒", "type": "坏", "mode": "normal",
+     "hint": "严格按 ①里间 → ②厕所 → ③盔甲 看三幅画",
+     "steps": ["等级3/4 超醉赢后进里间，调查第 1 幅画",
+               "去厕所调查第 2 幅（赢后从酒吧厕所门下去，或输一局进厕所）",
+               "赢后在酒吧盔甲旁调查第 3 幅（顺序错会看到空白画布）"]},
+    {"key": "hell_within", "name": "心生地狱", "type": "坏", "mode": "normal",
+     "hint": "选「封闭地狱」后在关键抉择退缩",
+     "steps": ["有女神碎片：关键抉择选「畏惧现实的痛苦」",
+               "无碎片：需先看过一次「重见繁星」，该选项才会出现",
+               "等级3 分歧选「想封闭地狱」"]},
     {"key": "goddess", "name": "女神重临", "type": "真", "mode": "normal",
-     "hint": "三钥齐全 → 封闭地狱 → 吞下痛苦 → 再封闭",
-     "steps": ["集齐银钥 / 金钥 / 女神碎片", "最终选择「封闭地狱」并撑过回忆（吞下痛苦）", "打赢最终战后再选「封闭地狱」"]},
+     "hint": "三钥齐全 → 封闭地狱 → 吞下痛苦 → 终局再封闭",
+     "steps": ["集齐银钥 / 金钥 / 女神碎片",
+               "等级3 赢满后选「想封闭地狱」，再选「吞下现实的痛苦」进入等级4",
+               "赢下等级4 终局 3 场，最终二选一选「封闭地狱」"]},
     {"key": "paradise", "name": "失乐园", "type": "好", "mode": "normal",
-     "hint": "同一最终选择节点改选「继续干杯」",
-     "steps": ["三钥齐全", "最终选择选「继续干杯」"]},
+     "hint": "三钥齐全，终局二选一选「继续干杯」",
+     "steps": ["集齐三钥并赢下等级4 最终决战", "终局二选一选「继续干杯」",
+               "解锁挑战模式「地狱的99场对决」"]},
     {"key": "toast", "name": "为地狱干杯", "type": "好", "mode": "normal",
-     "hint": "达成失乐园后通关「地狱的99番胜负」",
-     "steps": ["先达成失乐园", "标题画面进入「地狱的99番胜负」", "通关该模式"]},
+     "hint": "通关挑战模式「地狱的99场对决」",
+     "steps": ["先达成失乐园", "标题画面进入挑战模式（游戏内等级5）",
+               "打到第 99 轮（可花 400/800 币跳 +5/+10 轮）"]},
 ]
 
 # 梵诡（规则）目录：base = 普通胜利路线下的严重程度（越高越该刷新）
@@ -586,6 +611,8 @@ RULES = [
      "desc": "你的醉意上限 -10，除非你喝的酒比梵更烈", "base": 60, "tags": ["player_max_down"]},
     {"keys": ["诡计税", "trick tax", "tax"], "name": "诡计税", "desc": "使用酒诡卡需要消耗硬币",
      "base": 45, "tags": ["cards", "coin"]},
+    {"keys": ["炼狱七宗罪", "炼狱", "inferno seven"], "name": "炼狱七宗罪",
+     "desc": "七宗罪特殊酒出现率翻倍（刷饮品成就 / 酒→卡的好规则）", "base": 20, "tags": ["special"]},
 ]
 
 
@@ -643,7 +670,7 @@ def rule_severity(rule, mode):
             base = 40
         elif "cards" in tags:
             base = min(base, 60)
-    elif mode in ("cooloff3", "pukey_finish"):
+    elif mode in ("cooloff", "pukey_finish"):
         if "cards" in tags:
             base = max(base, 92 if "limit" in tags else 85)
     return max(0, min(100, base))
@@ -889,7 +916,7 @@ GOAL_CARDS = {
     "goddess": ["呕吐之吻"],
     "lussuria": ["呕吐之吻"],
     "pukey_finish": ["呕吐之吻"],
-    "cooloff3": ["冷静"],
+    "cooloff": ["冷静"],
 }
 
 
@@ -900,6 +927,42 @@ def drink_card(name):
             if k.lower() in low:
                 return m
     return None
+
+
+def achievement_tips(d, goal_key):
+    """探索时给出的成就提醒（基于社区攻略核对的条件）"""
+    blob = " ".join(str(k).lower() for k in (d.get("owned_keys") or []))
+    silver = "silver" in blob
+    gold = "gold" in blob
+    frag = any(x in blob for x in ("fragment", "goddess", "piece"))
+    tips = []
+    if not silver:
+        tips.append(T("成就：白银之钥 = 等级1赢满3场，酒吧免费刷白银之魂",
+                      "Achievement: Silver Key = win 3 at Level 1; free Silver Soul at the bar"))
+    elif not gold:
+        tips.append(T("成就：黄金之钥 = 等级2赢满3场，酒吧免费刷黄金之魂",
+                      "Achievement: Golden Key = win 3 at Level 2; free Golden Soul at the bar"))
+    if silver and gold and not frag:
+        tips.append(T("成就：女神碎片 = 喝阿斯莫德杏仁酒 → 用呕吐之吻 → 赢下该局",
+                      "Achievement: Goddess Fragment = drink Asmoretto, use Pukey Kiss, win that match"))
+    paintings = len(d.get("seen_paintings") or [])
+    if paintings < 3:
+        where = [T("里间（等级3/4 超醉赢后调查吧台后门）", "back room (Overkill win at Lv.3/4)"),
+                 T("厕所", "restroom"),
+                 T("酒吧盔甲旁", "by the armor in the bar")][paintings]
+        tips.append(T(f"成就：潘多拉第 {paintings + 1} 幅画 → {where}",
+                      f"Achievement: Pandora painting {paintings + 1} → {where}"))
+    lp = d.get("lp")
+    if isinstance(lp, (int, float)) and lp > 0:
+        tips.append(T("成就：受诅咒之魂只在输后的厕所刷（10 币/阶）",
+                      "Achievement: Cursed Souls spawn only in the restroom after a loss (10c each)"))
+    if goal_key == "lussuria":
+        tips.append(T("成就：主线等级3/4 超醉赢后进里间选「继续留在这里」（共度一夜/色欲之魂）",
+                      "Achievement: Overkill-win at Story Lv.3/4, then stay in the back room"))
+    elif goal_key == "im_in":
+        tips.append(T("成就：需 Lv.10+ 的 3 点 LP，同一周目输 3 次分别吸收 Ⅰ→Ⅱ→Ⅲ",
+                      "Achievement: Lv.10+ with 3 LP; lose 3 times in one run for souls I→III"))
+    return tips[:3]
 
 
 def build_advice(d, goal=None, reveal=True):
@@ -1179,9 +1242,9 @@ def build_advice(d, goal=None, reveal=True):
             hint = T("强化卡（被动）", "Passive upgrade")
         elif cid in (201, 202, 203, 204):
             hint = T("负面卡：喝酒时醉意 +2", "Bad card: +2 intoxication when drinking")
-        if mode == "cooloff3" and cid == 3:
-            hint = T("自我亵渎：本局用满 3 次冷静（上限会永久 -3×3）",
-                     "Self-Pollution: use Cool Off 3 times this match (max -3x3 permanently)")
+        if mode == "cooloff" and cid == 3:
+            hint = T("自我亵渎：把醉意上限压到 0（冷静每次 -3，永久累计）",
+                     "Self-Pollution: lower your max to 0 with Cool Off (permanent)")
         elif mode in ("overkill", "pukey_finish") and cid == 9:
             hint = T("必留：用来把醉意甩给她，做超醉 / 女神碎片收尾",
                      "Keep: dump intoxication on her for Overkill / Goddess Fragment")
@@ -1229,7 +1292,7 @@ def build_advice(d, goal=None, reveal=True):
             elif req > p_alc:
                 base -= 5
             # 按目标结局调整留牌价值
-            if mode == "cooloff3" and cid == 3:
+            if mode == "cooloff" and cid == 3:
                 base += 30
             elif mode in ("overkill", "pukey_finish") and cid == 9:
                 base += 30
@@ -1301,6 +1364,8 @@ class Overlay:
         self.cfg = load_config()
         self.offset = self.cfg.get("offset")   # 相对游戏窗口左上角的偏移 [dx, dy]
         self.goal_key = self.cfg.get("goal") or "goddess"
+        if self.goal_key == "cocytus":   # 旧版本误把成就当结局
+            self.goal_key = "im_in"
         self.reveal = bool(self.cfg.get("reveal", True))
         self.prev_f8 = False
         self.lang_mode = self.cfg.get("lang") or "auto"
@@ -1346,8 +1411,9 @@ class Overlay:
         topmost(self.hwnd())
 
     def current_goal(self):
+        key = "im_in" if self.goal_key == "cocytus" else self.goal_key
         for g in ENDINGS:
-            if g["key"] == self.goal_key:
+            if g["key"] == key:
                 return g
         return ENDINGS[-1]
 
@@ -1619,6 +1685,11 @@ class Overlay:
                             "Not in a match (bar exploration / story)"), self.f_body, DIM, BG).pack(pady=(6, 4))
             for step in gsteps[:4]:
                 self.label(o, "  · " + step, self.f_small, DIM, BG).pack(fill="x")
+            tips = achievement_tips(d, goal["key"])
+            if tips:
+                self.label(o, T("成就提醒", "Achievement tips"), self.f_small, "#8a6f80", BG).pack(fill="x", pady=(6, 0))
+                for tip in tips:
+                    self.label(o, "  · " + tip, self.f_small, "#b48aa8", BG).pack(fill="x")
             self.label(o, T("点上方目标可切换结局 · F9 隐藏 · Ctrl+F9 穿透 · Ctrl+F10 退出",
                             "Click the goal to switch · F9 hide · Ctrl+F9 click-through · Ctrl+F10 quit"),
                        self.f_small, "#6b4d5e", BG).pack(fill="x", pady=(10, 0))
