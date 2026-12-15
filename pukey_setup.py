@@ -25,8 +25,8 @@ LANG = os.environ.get("PUKEY_UI_LANG") or detect_ui_lang()
 EN = {
     "酒诡助手 安装程序": "PukeyOverlay Setup",
     "酒诡助手 PukeyOverlay": "PukeyOverlay",
-    "一键安装 UE4SS + PukeyBridge；浮窗放哪里由你决定。更新时重新运行即可覆盖。":
-        "Installs UE4SS + PukeyBridge and the overlay. Re-run to update.",
+    "一键安装 UE4SS + PukeyBridge；浮窗安装位置可自选。更新时重新运行即可覆盖。":
+        "Installs UE4SS + PukeyBridge; the overlay location is selectable. Re-run to update.",
     "游戏目录（Binaries\\Win64）": "Game folder (Binaries\\Win64)",
     "浮窗安装位置（默认：游戏目录下的 PukeyOverlay 文件夹）":
         "Overlay location (default: <game>\\PukeyOverlay)",
@@ -94,7 +94,7 @@ if LANG == "en":
     messagebox.showinfo, messagebox.showerror, messagebox.showwarning = _wrap(_info), _wrap(_err), _wrap(_warn)
 
 APP_TITLE = TR("酒诡助手 安装程序")
-APP_VERSION = "v1.8.4"
+APP_VERSION = "v1.8.5"
 GAME_EXE = "PUKEY_GODDESS_SHOT_TRICK-Win64-Shipping.exe"
 GAME_SUB = os.path.join("PUKEY_GODDESS_SHOT_TRICK", "PUKEY_GODDESS_SHOT_TRICK", "Binaries", "Win64")
 APP_FOLDER = "PukeyOverlay"
@@ -314,7 +314,7 @@ class Setup(tk.Tk):
         start_game = rec_game or detect_game_win()
 
         tk.Label(self, text=TR("酒诡助手 PukeyOverlay") + " " + APP_VERSION, bg=BG, fg=FG, font=FONT_B).pack(anchor="w", padx=18, pady=(14, 2))
-        tk.Label(self, text="一键安装 UE4SS + PukeyBridge；浮窗放哪里由你决定。更新时重新运行即可覆盖。",
+        tk.Label(self, text="一键安装 UE4SS + PukeyBridge；浮窗安装位置可自选。更新时重新运行即可覆盖。",
                  bg=BG, fg=DIM, font=FONT_S).pack(anchor="w", padx=18)
 
         # 游戏目录

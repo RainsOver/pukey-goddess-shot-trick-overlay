@@ -32,7 +32,7 @@ STATE_PATH = os.path.join(tempfile.gettempdir(), "pukey_overlay_state.json")
 BASE_DIR = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
 CONFIG_PATH = os.path.join(BASE_DIR, "overlay_config.json")
 GAME_PROCESS = "PUKEY_GODDESS_SHOT_TRICK-Win64-Shipping.exe"
-VERSION = "v1.8.4"
+VERSION = "v1.8.5"
 WIDTH = 392
 MIN_WIDTH = 260
 MAX_WIDTH = 560
@@ -77,7 +77,7 @@ EN_MAP = {
     "改规则": "Rule change",
     "探索/剧情": "Explore / Story",
     "等待": "Waiting",
-    "你": "You",
+    "玩家": "Player",
     "恶魔": "Femme",
     "手牌建议": "Hand advice",
     "弃": "Discard",
@@ -110,7 +110,7 @@ EN_MAP = {
     "自我亵渎：本局用满 3 次冷静（上限会永久 -3×3）": "Self-Pollution: use Cool Off 3 times this match (max -3×3 permanently)",
     "必留：用来把醉意甩给她，做超醉 / 女神碎片收尾": "Keep: dump intoxication on her for Overkill / Goddess Fragment",
     "可先囤自己的醉意，再用呕吐之吻一次性甩给她": "Bank your intoxication, then dump it with Pukey Kiss",
-    "这条路线要输：不建议用（会救你或转移醉意）": "This route wants a loss: don't use (it saves you or moves intoxication)",
+    "这条路线要输：不建议用（会救玩家或转移醉意）": "This route wants a loss: don't use (it saves the player or moves intoxication)",
     "效果未收录": "Effect not catalogued",
     "规则效果见游戏内说明": "See the in-game description",
     "钥匙": "Keys",
@@ -225,7 +225,11 @@ def T(zh, en):
         return zh
     if LANG == "en":
         return en
-    return LANG_STRINGS.get(zh, en)
+    val = LANG_STRINGS.get(zh)
+    if val is None and zh == "玩家":
+        # 兼容旧语言包里的「你」条目
+        val = LANG_STRINGS.get("你")
+    return val if val is not None else en
 
 
 POS_EN = {"左": "Left", "中": "Middle", "右": "Right"}
@@ -677,28 +681,80 @@ def _is_mult_rule(rule):
     return bool(rule) and rule.get("name") in ("双倍", "三倍")
 
 
+def _active_cards(d):
+    """手牌里的主动卡（不含恶魔之肝/烂醉这类被动状态卡）"""
+    out = []
+    for c in ((d or {}).get("cards") or []):
+        if not isinstance(c, dict):
+            continue
+        if c.get("id") in (101, 102, 103, 104, 201, 202, 203, 204):
+            continue
+        out.append(c)
+    return out
+
+
+def _usable_active(d):
+    p = (d or {}).get("p") or {}
+    return [c for c in _active_cards(d) if card_usable(c, p)]
+
+
 def _locked_card_count(d, p_alc=None):
     """当前因醉意不足而用不了的主动卡数量"""
     if p_alc is None:
         p_alc = ((d or {}).get("p") or {}).get("alc") or 0
     n = 0
-    for c in ((d or {}).get("cards") or []):
-        cid = c.get("id")
-        if cid in (101, 102, 103, 104, 201, 202, 203, 204):
-            continue
+    for c in _active_cards(d):
         req = c.get("req") or 0
         if req and req > p_alc:
             n += 1
     return n
 
 
-def mult_rule_severity(d, rule, mode=None):
-    """双倍/三倍在「正常/超醉胜利」路线下的综合严重度（0 好 ~ 100 坏）
+def _card_value_avg(cards):
+    vals = [CARD_KEEP_VALUE.get(c.get("id"), 30) for c in cards]
+    return (sum(vals) / len(vals)) if vals else 0.0
 
-    依据：前期（玩家醉意 < 上限一半）叠醉意能解锁/强化手牌，是收益；
-    接近上限时高酒精度会把自己灌爆，是风险；
-    恶魔接近上限时，高酒精度也更容易把她灌爆，是收益。
-    """
+
+def _wanted_cards(goal_key, mode):
+    wants = set(GOAL_CARDS.get(goal_key or "", []))
+    if mode in ("overkill", "pukey_finish"):
+        wants.add("呕吐之吻")
+    if mode == "cooloff":
+        wants.add("冷静")
+    return wants
+
+
+def _abv_risk_curve(pr, triple=False):
+    if triple:
+        if pr < 0.30:
+            return 15
+        if pr < 0.45:
+            return 28
+        if pr < 0.55:
+            return 50
+        if pr < 0.65:
+            return 68
+        if pr < 0.75:
+            return 82
+        if pr < 0.85:
+            return 92
+        return 95
+    if pr < 0.35:
+        return 15
+    if pr < 0.50:
+        return 25
+    if pr < 0.60:
+        return 45
+    if pr < 0.70:
+        return 60
+    if pr < 0.80:
+        return 75
+    if pr < 0.90:
+        return 88
+    return 95
+
+
+def _state_ratios(d):
     p = (d or {}).get("p") or {}
     fam = (d or {}).get("fam") or {}
     try:
@@ -708,43 +764,34 @@ def mult_rule_severity(d, rule, mode=None):
         return None
     pm = max(1.0, pm)
     fm = max(1.0, fm)
-    pr = max(0.0, pa / pm)
-    fr = max(0.0, fa / fm)
+    return pa, pm, fa, fm, max(0.0, pa / pm), max(0.0, fa / fm), pm - pa, fm - fa
+
+
+def _femme_bonus(sev, fr, f_head):
+    if fr >= 0.75 or f_head <= 5:
+        return sev - 25
+    if fr >= 0.60 or f_head <= 10:
+        return sev - 15
+    if fr >= 0.50:
+        return sev - 5
+    return sev
+
+
+def mult_rule_severity(d, rule, mode=None):
+    """双倍/三倍在「正常/超醉胜利」路线下的综合严重度（0 好 ~ 100 坏）
+
+    依据：前期（玩家醉意 < 上限一半）叠醉意能解锁/强化手牌，是收益；
+    接近上限时高酒精度会把自己灌爆，是风险；
+    恶魔接近上限时，高酒精度也更容易把她灌爆，是收益。
+    """
+    st = _state_ratios(d)
+    if st is None:
+        return None
+    pa, pm, fa, fm, pr, fr, head, f_head = st
     triple = rule.get("name") == "三倍"
-    if triple:
-        if pr < 0.30:
-            sev = 15
-        elif pr < 0.45:
-            sev = 28
-        elif pr < 0.55:
-            sev = 50
-        elif pr < 0.65:
-            sev = 68
-        elif pr < 0.75:
-            sev = 82
-        elif pr < 0.85:
-            sev = 92
-        else:
-            sev = 95
-        mult = 3
-    else:
-        if pr < 0.35:
-            sev = 15
-        elif pr < 0.50:
-            sev = 25
-        elif pr < 0.60:
-            sev = 45
-        elif pr < 0.70:
-            sev = 60
-        elif pr < 0.80:
-            sev = 75
-        elif pr < 0.90:
-            sev = 88
-        else:
-            sev = 95
-        mult = 2
+    sev = _abv_risk_curve(pr, triple)
+    mult = 3 if triple else 2
     # 余量：最大值杯(+5)乘倍率后还喝不喝得下
-    head = pm - pa
     if head <= 3 * mult:
         sev += 15
     elif head <= 5 * mult:
@@ -754,20 +801,12 @@ def mult_rule_severity(d, rule, mode=None):
     if locked and pr < 0.60:
         sev -= min(16, 8 * locked)
     # 恶魔接近上限 → 高酒精度更容易直接灌爆她（目标为胜利/超醉时都是利好）
-    f_head = fm - fa
-    if fr >= 0.75 or f_head <= 5:
-        sev -= 25
-    elif fr >= 0.60 or f_head <= 10:
-        sev -= 15
-    elif fr >= 0.50:
-        sev -= 5
+    sev = _femme_bonus(sev, fr, f_head)
     # 硬币倍率是实打实的收益
     sev -= 5
     # 手里有保命牌（冷静/碎杯/呕吐之吻，且用得起）→ 风险略低
-    for c in ((d or {}).get("cards") or []):
-        if c.get("id") in (3, 6, 9) and (c.get("req") or 0) <= pa:
-            sev -= 4
-            break
+    if any(c.get("id") in (3, 6, 9) for c in _usable_active(d)):
+        sev -= 4
     # 超醉路线：把恶魔推到上限+10 是目标；她越接近上限越有利
     if mode and mode in ("overkill", "pukey_finish") and f_head <= 15:
         sev -= 8
@@ -776,29 +815,24 @@ def mult_rule_severity(d, rule, mode=None):
 
 def mult_rule_note(d, rule):
     """给双倍/三倍的评估加上当前醉意依据（中/英）"""
-    p = (d or {}).get("p") or {}
-    fam = (d or {}).get("fam") or {}
-    pa, pm = p.get("alc") or 0, p.get("max") or 1
-    fa, fm = fam.get("alc") or 0, fam.get("max") or 1
-    try:
-        pr = pa / max(1, pm)
-        fr = fa / max(1, fm)
-    except Exception:
+    st = _state_ratios(d)
+    if st is None:
         return ""
+    pa, pm, fa, fm, pr, fr, head, f_head = st
     if pr < 0.5:
-        ptxt = T(f"你 {pa}/{pm}（低于一半，适合叠醉意/解锁强化手牌）",
-                 f"You {pa}/{pm} (below half, good for stacking / unlocking & strengthening cards)")
+        ptxt = T(f"玩家 {int(pa)}/{int(pm)}（低于一半，适合叠醉意/解锁强化手牌）",
+                 f"Player {int(pa)}/{int(pm)} (below half, good for stacking / unlocking & strengthening cards)")
     elif pr < 0.7:
-        ptxt = T(f"你 {pa}/{pm}（过半，注意别喝爆）",
-                 f"You {pa}/{pm} (above half, watch the bust line)")
+        ptxt = T(f"玩家 {int(pa)}/{int(pm)}（过半，注意别喝爆）",
+                 f"Player {int(pa)}/{int(pm)} (above half, watch the bust line)")
     else:
-        ptxt = T(f"你 {pa}/{pm}（接近上限，高酒精度危险）",
-                 f"You {pa}/{pm} (near max, high ABV is risky)")
+        ptxt = T(f"玩家 {int(pa)}/{int(pm)}（接近上限，高酒精度危险）",
+                 f"Player {int(pa)}/{int(pm)} (near max, high ABV is risky)")
     if fr >= 0.60 or (fm - fa) <= 10:
-        ftxt = T(f"恶魔 {fa}/{fm}（接近上限，容易灌爆她）",
-                 f"Femme {fa}/{fm} (near max, easy to bust)")
+        ftxt = T(f"恶魔 {int(fa)}/{int(fm)}（接近上限，容易灌爆她）",
+                 f"Femme {int(fa)}/{int(fm)} (near max, easy to bust)")
     else:
-        ftxt = T(f"恶魔 {fa}/{fm}", f"Femme {fa}/{fm}")
+        ftxt = T(f"恶魔 {int(fa)}/{int(fm)}", f"Femme {int(fa)}/{int(fm)}")
     locked = _locked_card_count(d, pa)
     parts = [ptxt, ftxt]
     if locked:
@@ -807,13 +841,198 @@ def mult_rule_note(d, rule):
     return " · ".join(parts)
 
 
-def rule_severity(rule, mode, d=None):
+def dynamic_rule_severity(rule, mode, d, goal_key=None):
+    """正常/超醉路线下，除双倍/三倍外全部已知规则的动态严重度（None 表示不覆盖）"""
+    if not rule or not d:
+        return None
+    name = rule.get("name") or ""
+    if name in ("双倍", "三倍"):
+        return None
+    st = _state_ratios(d)
+    if st is None:
+        return None
+    pa, pm, fa, fm, pr, fr, head, f_head = st
+    active = _active_cards(d)
+    usable = _usable_active(d)
+    avg = _card_value_avg(active)
+    wants = _wanted_cards(goal_key, mode)
+    wanted_n = sum(1 for c in active if c.get("name") in wants)
+    usable_ids = {c.get("id") for c in usable}
+    locked = _locked_card_count(d, pa)
+    has_defense = any(c.get("id") in (3, 6, 9) for c in usable)
+    overkillish = mode in ("overkill", "pukey_finish")
+
+    def clamp(v):
+        return int(max(5, min(100, round(v))))
+
+    if name == "酒后水":
+        sev = 10
+        if pr >= 0.60:
+            sev -= 6            # 自己高醉意时，低度酒是退路
+        if fr >= 0.65:
+            sev += 10           # 恶魔也能拿水避爆
+        if overkillish and f_head <= 15:
+            sev += 8            # 超醉路线不希望她降醉意
+        return clamp(sev)
+
+    if name in ("地狱生命之水", "殊死一搏", "末日"):
+        sev = _abv_risk_curve(pr)
+        if name == "地狱生命之水":
+            sev -= 10           # 可选的高酒杯
+        elif name == "殊死一搏":
+            sev += 5            # 强制只给高度酒
+        else:                   # 末日：水+高度酒二选一
+            sev -= 5
+            if pr >= 0.65:
+                sev -= 15       # 水是保命退路
+            if pr < 0.50:
+                sev -= 5        # 高度酒便于前期叠醉意
+            if fr >= 0.65:
+                sev += 8        # 恶魔也能拿水
+            if overkillish and f_head <= 15:
+                sev += 5
+        high = 9 if name in ("地狱生命之水", "末日") else 5
+        if name != "末日":
+            if head <= high:
+                sev += 12
+            elif head <= high + 5:
+                sev += 5
+        elif head <= high:
+            sev += 5
+        if locked and pr < 0.60:
+            sev -= min(16, 8 * locked)
+        sev = _femme_bonus(sev, fr, f_head)
+        if has_defense:
+            sev -= 4
+        if overkillish and f_head <= 15:
+            sev -= 8
+        return clamp(sev)
+
+    if name == "阿斯塔龙舌兰":
+        sev = 30 + 55 * fr
+        if pr < 0.50:
+            sev -= 5
+        if overkillish:
+            sev += 8
+        return clamp(sev)
+
+    if name == "恶魔法令":
+        sev = 35 + 60 * fr
+        if fr < 0.30:
+            sev -= 5
+        if overkillish:
+            sev += 10
+        return clamp(sev)
+
+    if name == "混沌诡计":
+        if not active:
+            return 20
+        sev = 30 + max(0.0, avg - 25) * 0.7 + min(10, len(active) * 2) + (10 if wanted_n else 0)
+        if pr < 0.50:
+            sev -= 5
+        return clamp(sev)
+
+    if name == "宿醉":
+        if not active:
+            return 15
+        sev = 25 + max(0.0, avg - 25) * 0.6 + min(8, len(active) * 2) + min(10, wanted_n * 5)
+        if pr < 0.50:
+            sev -= 5
+        return clamp(sev)
+
+    if name == "限制":
+        if not usable:
+            return 20
+        sev = 30 + 14 * len(usable_ids)
+        if wanted_n and any(c.get("name") in wants for c in usable):
+            sev += 6
+        return clamp(sev)
+
+    if name == "脑雾":
+        if not active:
+            return 25
+        newly = sum(1 for c in active if (c.get("req") or 0) <= pa < (c.get("req") or 0) + 20)
+        sev = 35 + 12 * newly + 3 * min(3, locked)
+        if pr < 0.50:
+            sev += 8
+        elif pr >= 0.70:
+            sev -= 5
+        if wanted_n:
+            sev += 4
+        return clamp(sev)
+
+    if name == "诡计税":
+        n_usable = len(usable)
+        sev = 35 + min(20, n_usable * 4)
+        coins = float((d or {}).get("coins") or 0)
+        if coins >= 400:
+            sev -= 15
+        elif coins >= 250:
+            sev -= 8
+        elif coins < 120:
+            sev += 12
+        if wanted_n and n_usable:
+            sev += 5
+        return clamp(sev)
+
+    if name == "梵的祝福":
+        new_max = max(1.0, pm - 10.0)
+        if pa >= new_max:
+            sev = 95
+        else:
+            sev = 30 + 60 * (pa / new_max)
+        if 3 in usable_ids:
+            sev -= 5
+        return clamp(sev)
+
+    if name == "终杯宣告":
+        if overkillish:
+            sev = 20
+            if f_head <= 15:
+                sev -= 5
+            if pr > 0.70:
+                sev += 10
+        else:
+            sev = 70
+            if fa >= fm:
+                sev -= 15
+            elif fa >= fm * 0.70:
+                sev -= 8
+            if 9 in usable_ids:
+                sev -= 10
+            if 4 in usable_ids:
+                sev -= 5
+            if pr > 0.65:
+                sev += 10
+            elif pr < 0.50:
+                sev -= 5
+        return clamp(sev)
+
+    if name == "炼狱七宗罪":
+        sev = 20
+        goal_cards = GOAL_CARDS.get(goal_key or "", [])
+        held = {c.get("name") for c in active}
+        if goal_cards and any(g not in held for g in goal_cards):
+            sev -= 8
+        elif goal_cards:
+            sev += 5
+        if wants and any(w not in held for w in wants):
+            sev -= 5
+        return clamp(sev)
+
+    return None
+
+
+def rule_severity(rule, mode, d=None, goal_key=None):
     """把规则严重程度按目标路线换算成 0(好)~100(坏)"""
     base = rule["base"] if rule else 50
     tags = set(rule["tags"]) if rule else set()
-    # 双倍/三倍：正常/超醉路线下按当前醉意动态评估（早中期有利、接近上限才危险）
-    if _is_mult_rule(rule) and d and mode in ("normal", "overkill", "pukey_finish"):
-        dyn = mult_rule_severity(d, rule, mode)
+    # 正常/超醉路线：全部已知规则按当前局面动态评估
+    if d and mode in ("normal", "overkill", "pukey_finish"):
+        if _is_mult_rule(rule):
+            dyn = mult_rule_severity(d, rule, mode)
+        else:
+            dyn = dynamic_rule_severity(rule, mode, d, goal_key)
         if dyn is not None:
             return dyn
     if mode in ("lose_overkill", "lose_final"):
@@ -841,17 +1060,21 @@ def rule_severity(rule, mode, d=None):
         elif "cards" in tags:
             base = min(base, 60)
     elif mode in ("cooloff", "pukey_finish"):
-        if "cards" in tags:
+        if "player_max_down" in tags:
+            base = 15          # 梵的祝福会降上限，自我亵渎路线反而有利
+        elif "water" in tags:
+            base = 20
+        elif "cards" in tags:
             base = max(base, 92 if "limit" in tags else 85)
     return max(0, min(100, base))
 
 
-def _rule_detail(d, mode, offer):
+def _rule_detail(d, mode, offer, goal_key=None):
     raw_name = offer.get("name") or "?"
     rule = match_rule(raw_name)
-    sev = rule_severity(rule, mode, d)
-    # 手牌相关规则：手牌越好，被洗/被限制越亏
-    if rule and "cards" in rule["tags"]:
+    sev = rule_severity(rule, mode, d, goal_key)
+    # 手牌相关规则：手牌越好，被洗/被限制越亏（正常/超醉路线已由动态模型包含）
+    if rule and "cards" in rule["tags"] and mode in ("lose_overkill", "lose_final", "cooloff"):
         cards = d.get("cards") or []
         vals = [CARD_KEEP_VALUE.get(c.get("id"), 30) for c in cards]
         if vals:
@@ -870,7 +1093,8 @@ def _rule_detail(d, mode, offer):
 
 
 def evaluate_rules(d, goal, mode, offers):
-    details = [_rule_detail(d, mode, o) for o in offers]
+    goal_key = (goal or {}).get("key") if isinstance(goal, dict) else None
+    details = [_rule_detail(d, mode, o, goal_key) for o in offers]
     if not details:
         return None
     sev = max(x["severity"] for x in details)
@@ -1303,8 +1527,8 @@ def build_advice(d, goal=None, reveal=True):
                     e["best"] = (e is pick)
                 need = (p_max + 10) - p_alc
                 out["summary"] = T(
-                    f"自爆路线（甜心已死）：选度数最高的杯，你的醉意需 ≥ {p_max + 10}（还差 {max(0, need)}）",
-                    f"Self-destruct route (Darling Died): pick the strongest glass; you need ≥ {p_max + 10} "
+                    f"自爆路线（甜心已死）：选度数最高的杯，玩家醉意需 ≥ {p_max + 10}（还差 {max(0, need)}）",
+                    f"Self-destruct route (Darling Died): pick the strongest glass; the player needs ≥ {p_max + 10} "
                     f"({max(0, need)} to go)")
             elif mode == "lose_final" and (d.get("lp") or 0) <= 0:
                 pick = max(entries, key=lambda e: e["after"])
@@ -1462,8 +1686,8 @@ def build_advice(d, goal=None, reveal=True):
             hint = T("可先囤自己的醉意，再用呕吐之吻一次性甩给她",
                      "Bank your intoxication, then dump it with Pukey Kiss")
         elif mode in ("lose_overkill", "lose_final") and cid in (3, 6, 9):
-            hint = T("这条路线要输：不建议用（会救你或转移醉意）",
-                     "This route wants a loss: don't use (it saves you or moves intoxication)")
+            hint = T("这条路线要输：不建议用（会救玩家或转移醉意）",
+                     "This route wants a loss: don't use (it saves the player or moves intoxication)")
         out["cards"].append({"name": name, "desc": desc, "req": c.get("req"),
                              "usable": usable, "hint": hint, "id": cid})
 
@@ -1906,7 +2130,7 @@ class Overlay:
             return
 
         # 双方醉意
-        for title, st, color in ((T("你", "You"), adv["p"], GOOD), (T("恶魔", "Femme"), adv["fam"], ACCENT)):
+        for title, st, color in ((T("玩家", "Player"), adv["p"], GOOD), (T("恶魔", "Femme"), adv["fam"], ACCENT)):
             row = tk.Frame(o, bg=BG)
             row.pack(fill="x")
             self.label(row, title, self.f_body, FG, BG).pack(side="left")

@@ -17,7 +17,7 @@
 | 改规则 | Rule change | 阶段名 |
 | 探索/剧情 | Explore / Story | 阶段名 |
 | 等待 | Waiting | |
-| 你 / 恶魔 | You / Femme | 游戏角色名 Femme Soule |
+| 玩家 / 恶魔 | Player / Femme | 游戏角色名 Femme Soule |
 | 醉意 | Intoxication | |
 | 上限 | Max | |
 | 金币 | Coins | |
@@ -149,7 +149,7 @@
 | 随机模式：位置未知；随机选一杯爆醉概率 1/3 | Random mode: positions hidden; random pick bust chance 1/3 |
 | 梵诡：终杯宣告 + 脑雾 —— …；更改花费 350（金币 999，剩 649）→ 强烈建议刷新 | Rules: Last Call + Brain Fog — …; change cost 350 (coins 999, 649 left) → strongly reroll |
 | 需要弃 2 张（已选 1），优先弃： | Discard 2 (1 selected); discard priority: |
-| 这条路线要输：不建议用（会救你或转移醉意） | This route wants a loss — don't use (it saves you or transfers intoxication) |
+| 这条路线要输：不建议用（会救玩家或转移醉意） | This route wants a loss — don't use (it saves the player or transfers intoxication) |
 
 ## 7. 需要确认的点
 

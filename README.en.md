@@ -1,7 +1,7 @@
 # PukeyOverlay
 
 An unofficial overlay assistant for **Drunken Goddess Reflux / PUKEY GODDESS SHOT TRICK**
-(single-player, offline; it only reads game memory and displays information — it never modifies values or plays for you).
+(single-player, offline; it only reads game memory and displays information — it never modifies values or plays for the player).
 
 The overlay sits next to the game window and shows:
 
@@ -9,9 +9,10 @@ The overlay sits next to the game window and shows:
 - **Card usability and advice** (Check / Double-Fist / Cool Off / Demon's Blessing / Bell of Confusion /
   Breakthrough / Doping / Heaven or Hell / Pukey Kiss / Resetting Shot / Demon's Liver / Bad Buzz)
 - **Which card each drink grants** (e.g. `Satavodka +5 → Card: Breakthrough`)
-- **Femme's Rule suggestions** with reroll-vs-accept star rating and cost (16 rules); Double/Triple severity is
-  dynamic — below half intoxication they help you stack intoxication and unlock/strengthen cards, near max they
-  are dangerous, and Femme being near her max makes high ABV favorable
+- **Femme's Rule suggestions** with reroll-vs-accept star rating and cost (16 rules); **all rules are scored
+  dynamically** from the current state — ABV rules are favorable when the player is below half intoxication and
+  dangerous near max, card rules depend on hand value / locked cards / usable types / coins, and Femme-related
+  rules depend on her current intoxication and distance to bust/overkill
 - **Discard priority** when over the hand limit
 - **11 ending routes**: click the goal row to switch ending; battle advice adapts
 - **Gameplay mode**: turn ABV peek off (Ctrl+F8) for a true Russian-roulette feel — the overlay then shows
@@ -24,7 +25,7 @@ The overlay sits next to the game window and shows:
 Download **`PukeyOverlay-Setup.exe`** from Releases. It bundles UE4SS v4.0.0, the PukeyBridge mod and the overlay.
 
 1. Close the game.
-2. Run `PukeyOverlay-Setup.exe` (the installer is Chinese/English and follows your system language; it auto-detects the game folder —
+2. Run `PukeyOverlay-Setup.exe` (the installer is Chinese/English and follows the system language; it auto-detects the game folder —
    pink **Install** button = install).
 3. Pick where the overlay should live (default: `<game>\Binaries\Win64\PukeyOverlay`) and click install.
 4. A desktop shortcut **PukeyOverlay** is created.
@@ -49,7 +50,7 @@ Download **`PukeyOverlay-Setup.exe`** from Releases. It bundles UE4SS v4.0.0, th
 ## Language
 
 The overlay follows the game's language: playing in English shows the English UI, Chinese shows Chinese.
-You can also switch manually with the `Language: English ⇄` row (saved to `overlay_config.json`).
+The player can also switch manually with the `Language: English ⇄` row (saved to `overlay_config.json`).
 
 Card and drink names use the **official in-game English FText** (exported from the game with `-culture=en`),
 e.g. `Lucifabsinthe`, `Belphemead`, `Asmoretto`, `Satavodka`, `Mammotreau`, `Leviavit`, `Beelzebourbon`.

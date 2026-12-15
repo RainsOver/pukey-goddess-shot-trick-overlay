@@ -32,9 +32,9 @@ PukeyOverlay/
 
 ## 怎么做一个新语言
 
-1. 复制 `lang/en.json` 为 `lang/<你的语言代码>.json`；
-2. 把 `"name"` 改成你的语言名（显示在浮窗语言切换里），例如 `"Deutsch"`；
-3. 翻译各表中 **key 保持不变、只改 value**（key 是中文原文或卡牌/结局 ID）；
+1. 复制 `lang/en.json` 为 `lang/<语言代码>.json`；
+2. 把 `"name"` 改成该语言的语言名（显示在浮窗语言切换里），例如 `"Deutsch"`；
+3. 翻译各表中 **key 保持不变、只改 value**（key 是中文原文或卡牌/结局 ID；界面标签「玩家」的键已更新，旧语言包里的旧角色标签键仍兼容）；
 4. 没翻译的 key 会自动回退英文，可以先交部分翻译；
 5. 把文件放进 `lang/` 测试，或直接提 PR 到本仓库的 `lang/` 目录。
 
@@ -46,7 +46,7 @@ PukeyOverlay/
   "name": "Deutsch",
   "strings": {
     "选杯": "Gläser",
-    "你": "Du",
+    "玩家": "Du",
     "恶魔": "Femme",
     "手牌建议": "Handhinweise"
   },
@@ -78,8 +78,8 @@ PukeyOverlay/
 - `endings`：key 为结局 ID（`perdition`、`lussuria`、`stars`、`im_in`、`darling_died`、`self_pollution`、
   `pandora`、`hell_within`、`goddess`、`paradise`、`toast`），value 为 `{name, type, hint, steps}`；
   旧版配置里的 `cocytus` 仍会自动映射到 `im_in`；
-- `drinks`：key 为游戏内中文酒名，value 为你的语言酒名；
-- `souls`：key 为中文魂名（`色欲之魂Ⅰ` 等），value 为你的语言名。
+- `drinks`：key 为游戏内中文酒名，value 为该语言的酒名；
+- `souls`：key 为中文魂名（`色欲之魂Ⅰ` 等），value 为该语言的名字。
 
 ### 可选：detect 字段
 
