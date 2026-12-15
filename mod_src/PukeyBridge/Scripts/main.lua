@@ -278,17 +278,33 @@ local function collect_name_array(arr)
 end
 
 -- ---------------------------------------------------------------- json state
+-- 读取游戏当前语言（en-US / zh-Hans / ja-JP ...），浮窗据此选择本地化文件
+local function game_language()
+    local arr = safe(function() return FindAllOf("KismetInternationalizationLibrary") end)
+    if arr then
+        for _, o in ipairs(arr) do
+            if valid(o) then
+                local lang = safe(function() return o:GetCurrentLanguage() end)
+                if type(lang) == "string" and lang ~= "" then
+                    return lang
+                end
+            end
+        end
+    end
+    return nil
+end
+
 local function build_state()
     local s = {}
     s.ok = false
     s.t = os.time()
     local subs = safe(function() return FindAllOf("BCS_MainGameSubsystem") end)
     if not (subs and subs[1]) then
-        return s
-    end
+        return s    end
     local sub = subs[1]
     if not valid(sub) then return s end
     s.ok = true
+    s.game_lang = game_language()
     s.turn = get(sub, "CurrentTurn")
     s.phase = get(sub, "CurrentPhase")
     s.coinflip = get(sub, "bWonCoinFlip")
@@ -396,6 +412,13 @@ local function build_state()
         local s2 = str_of(t)
         if type(s2) ~= "string" or s2 == "" then return nil end
         if s2:find("TrivialObject") or s2:find("000000") then return nil end
+        -- 空 TextBlock 的默认文本（「文本块」/「Text Block」）不是规则名
+        local low = s2:lower():gsub("%s+", "")
+        if s2 == "文本块" or s2 == "空" or s2 == "空文本"
+            or low == "textblock" or low == "text" or low == "newtext"
+            or low == "none" or low == "null" or low == "empty" then
+            return nil
+        end
         return s2
     end
 
@@ -514,6 +537,9 @@ local function state_json(s)
     table.insert(parts, ',"coinflip":' .. jbool(s.coinflip) .. ',"gauge":' .. jnum(s.gauge))
     table.insert(parts, ',"reverse":' .. jbool(s.reverse) .. ',"event":' .. jbool(s.event))
     table.insert(parts, ',"cheer1":' .. jbool(s.cheer1))
+    if s.game_lang ~= nil then
+        table.insert(parts, ',"game_lang":' .. jesc(s.game_lang))
+    end
     table.insert(parts, ',"p":' .. status_json(s.p))
     table.insert(parts, ',"fam":' .. status_json(s.fam))
     table.insert(parts, ',"stage":' .. jesc(s.stage))

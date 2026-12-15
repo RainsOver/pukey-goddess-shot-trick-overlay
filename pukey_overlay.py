@@ -581,7 +581,7 @@ ENDINGS = [
 # 梵诡（规则）目录：base = 普通胜利路线下的严重程度（越高越该刷新）
 # 名称同时匹配中文（游戏内翻译可能有出入）和英文原名
 RULES = [
-    {"keys": ["双倍", "double"], "name": "双倍", "desc": "饮品酒精度×2、硬币×2；梵的下个规则更快到来",
+    {"keys": ["双倍", "double", "ダブル"], "name": "双倍", "desc": "饮品酒精度×2、硬币×2；梵的下个规则更快到来",
      "base": 85, "tags": ["abv_up", "coin_up"]},
     {"keys": ["三倍", "triple"], "name": "三倍", "desc": "饮品酒精度×3、硬币×3；梵下回合就改规则",
      "base": 95, "tags": ["abv_up", "coin_up"]},
@@ -617,15 +617,25 @@ RULES = [
 
 
 def valid_rule_name(name):
-    """过滤掉 UE4SS 在拿不到真实规则时返回的 TrivialObject / UObject 字符串"""
+    """过滤掉 UE4SS 在拿不到真实规则时返回的 TrivialObject / UObject / 空 TextBlock 文本"""
     s = str(name or "").strip()
     if not s or len(s) > 40:
+        return False
+    low = s.lower()
+    if s in ("文本块", "文本块 ", "空", "空文本") or low.replace(" ", "") in (
+            "textblock", "text", "newtext", "none", "null", "empty"):
         return False
     if s.startswith(("TrivialObject", "UObject", "Object:", "ScriptStruct")):
         return False
     if "000000" in s or s.count("0") > 12:
         return False
     return True
+
+
+def canonical_rule_key(name):
+    """规则的规范名：认得的规则用目录名，认不得的原样返回（用于去重/已生效判断）"""
+    r = match_rule(name)
+    return r["name"] if r else str(name or "").strip()
 
 
 def match_rule(name):
@@ -972,6 +982,8 @@ def build_advice(d, goal=None, reveal=True):
     bottles = d.get("bottles") or []
     cards = d.get("cards") or []
     pending_rule = d.get("pending_rule")
+    if isinstance(pending_rule, dict) and not valid_rule_name(pending_rule.get("name")):
+        pending_rule = None
     offers = []
     raw_offers = d.get("rule_offers")
     if isinstance(raw_offers, list):
@@ -982,13 +994,23 @@ def build_advice(d, goal=None, reveal=True):
         single = d.get("rule_offer")
         if isinstance(single, dict) and valid_rule_name(single.get("name")):
             offers = [single]
+    # 去重（同一规则的不同写法只留一条，例如「ダブル」与「双倍」）
+    dedup = []
+    seen_keys = set()
+    for o in offers:
+        key = canonical_rule_key(o.get("name"))
+        if key in seen_keys:
+            continue
+        seen_keys.add(key)
+        dedup.append(o)
+    offers = dedup
     # 规则已生效（CurrentFamSkills 里已有这些规则）→ 说明「更改规则」界面已经结束
     if offers:
-        applied_names = set()
+        applied_keys = set()
         for f in (d.get("famskills") or []):
             if isinstance(f, dict) and f.get("name"):
-                applied_names.add(f["name"])
-        if applied_names and all(o.get("name") in applied_names for o in offers):
+                applied_keys.add(canonical_rule_key(f["name"]))
+        if applied_keys and all(canonical_rule_key(o.get("name")) in applied_keys for o in offers):
             offers = []
     rule_offer = offers[0] if offers else None
     mode = (goal or {}).get("mode", "normal")
