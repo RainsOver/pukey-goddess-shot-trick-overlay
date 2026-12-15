@@ -32,7 +32,7 @@ STATE_PATH = os.path.join(tempfile.gettempdir(), "pukey_overlay_state.json")
 BASE_DIR = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
 CONFIG_PATH = os.path.join(BASE_DIR, "overlay_config.json")
 GAME_PROCESS = "PUKEY_GODDESS_SHOT_TRICK-Win64-Shipping.exe"
-VERSION = "v1.8.5"
+VERSION = "v1.8.6"
 WIDTH = 392
 MIN_WIDTH = 260
 MAX_WIDTH = 560
@@ -1327,12 +1327,23 @@ def drink_card(name):
 
 
 def achievement_tips(d, goal_key):
-    """探索时给出的成就提醒（基于社区攻略核对的条件）"""
+    """探索时给出的成就提醒（基于社区攻略核对的条件）
+
+    等级5 是挑战模式（99 场对决），主线钥匙/画作/结局类成就都无法在该模式推进，
+    因此不显示这些提示；主线等级1~4 才按存档进度显示。
+    """
+    level = d.get("level")
+    try:
+        if level is not None and int(level) >= 5:
+            return []
+    except (TypeError, ValueError):
+        pass
     blob = " ".join(str(k).lower() for k in (d.get("owned_keys") or []))
     silver = "silver" in blob
     gold = "gold" in blob
     frag = any(x in blob for x in ("fragment", "goddess", "piece"))
     tips = []
+    goal_tips = []
     if not silver:
         tips.append(T("成就：白银之钥 = 等级1赢满3场，酒吧免费刷白银之魂",
                       "Achievement: Silver Key = win 3 at Level 1; free Silver Soul at the bar"))
@@ -1354,12 +1365,12 @@ def achievement_tips(d, goal_key):
         tips.append(T("成就：受诅咒之魂只在输后的厕所刷（10 币/阶）",
                       "Achievement: Cursed Souls spawn only in the restroom after a loss (10c each)"))
     if goal_key == "lussuria":
-        tips.append(T("成就：主线等级3/4 超醉赢后进里间选「继续留在这里」（共度一夜/色欲之魂）",
-                      "Achievement: Overkill-win at Story Lv.3/4, then stay in the back room"))
+        goal_tips.append(T("成就：主线等级3/4 超醉赢后进里间选「继续留在这里」（共度一夜/色欲之魂）",
+                           "Achievement: Overkill-win at Story Lv.3/4, then stay in the back room"))
     elif goal_key == "im_in":
-        tips.append(T("成就：需 Lv.10+ 的 3 点 LP，同一周目输 3 次分别吸收 Ⅰ→Ⅱ→Ⅲ",
-                      "Achievement: Lv.10+ with 3 LP; lose 3 times in one run for souls I→III"))
-    return tips[:3]
+        goal_tips.append(T("成就：需 Lv.10+ 的 3 点 LP，同一周目输 3 次分别吸收 Ⅰ→Ⅱ→Ⅲ",
+                           "Achievement: Lv.10+ with 3 LP; lose 3 times in one run for souls I→III"))
+    return (goal_tips + tips)[:3]
 
 
 def build_advice(d, goal=None, reveal=True):
@@ -2045,9 +2056,15 @@ class Overlay:
         title_lbl = self.label(head, T("⣿ 酒诡助手", "⣿ PukeyOverlay"), self.f_title, ACCENT, BG)
         title_lbl.pack(side="left")
         self.label(head, f" {VERSION}", self.f_small, "#6b4d5e", BG).pack(side="left")
+        # 游戏 ESC 菜单右上角的「轮」来自 CurrentRound（主线/挑战的轮次进度）；
+        # CurrentTurn 只是对局内的 TURN 计数，不能当作轮次。
+        round_no = d.get("round")
+        if round_no is None:
+            round_no = d.get("turn", "?")
+        round_txt = T(f"轮{round_no}", f"R{round_no}")
         stage_txt = T({"glass": "选杯", "bottle": "选酒组合", "rule": "改规则", "discard": "弃牌", "other": "探索/剧情"}.get(adv["stage"], "等待"),
                       {"glass": "Glasses", "bottle": "Lock-in", "rule": "Rule change", "discard": "Discard", "other": "Explore/Story"}.get(adv["stage"], "Waiting"))
-        stage_lbl = self.label(head, f"  T{d.get('turn', '?')} · {stage_txt}",
+        stage_lbl = self.label(head, f"  {round_txt} · {stage_txt}",
                                self.f_small, DIM, BG)
         stage_lbl.pack(side="left")
         close_lbl = tk.Label(head, text="✕", font=self.f_small, fg=DIM, bg=BG, cursor="hand2")
