@@ -32,7 +32,7 @@ STATE_PATH = os.path.join(tempfile.gettempdir(), "pukey_overlay_state.json")
 BASE_DIR = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
 CONFIG_PATH = os.path.join(BASE_DIR, "overlay_config.json")
 GAME_PROCESS = "PUKEY_GODDESS_SHOT_TRICK-Win64-Shipping.exe"
-VERSION = "v1.8.3"
+VERSION = "v1.8.4"
 WIDTH = 392
 MIN_WIDTH = 260
 MAX_WIDTH = 560
@@ -1205,7 +1205,10 @@ def build_advice(d, goal=None, reveal=True):
         stage = "rule"
     elif glasses:
         stage = "glass"
-    elif bottles:
+    elif disc_in_progress:
+        stage = "discard"
+    elif bottles and 0 < len(bottles) <= 3:
+        # 游戏在 BeforeStart 阶段会先往 DrinkDeck 放候选（实测 5 瓶），真正到选酒组界面才裁成 3 瓶；酒组固定 3 瓶
         stage = "bottle"
     else:
         stage = "other"
@@ -1818,8 +1821,8 @@ class Overlay:
         title_lbl = self.label(head, T("⣿ 酒诡助手", "⣿ PukeyOverlay"), self.f_title, ACCENT, BG)
         title_lbl.pack(side="left")
         self.label(head, f" {VERSION}", self.f_small, "#6b4d5e", BG).pack(side="left")
-        stage_txt = T({"glass": "选杯", "bottle": "选酒组合", "rule": "改规则", "other": "探索/剧情"}.get(adv["stage"], "等待"),
-                      {"glass": "Glasses", "bottle": "Lock-in", "rule": "Rule change", "other": "Explore/Story"}.get(adv["stage"], "Waiting"))
+        stage_txt = T({"glass": "选杯", "bottle": "选酒组合", "rule": "改规则", "discard": "弃牌", "other": "探索/剧情"}.get(adv["stage"], "等待"),
+                      {"glass": "Glasses", "bottle": "Lock-in", "rule": "Rule change", "discard": "Discard", "other": "Explore/Story"}.get(adv["stage"], "Waiting"))
         stage_lbl = self.label(head, f"  T{d.get('turn', '?')} · {stage_txt}",
                                self.f_small, DIM, BG)
         stage_lbl.pack(side="left")
@@ -2005,7 +2008,7 @@ class Overlay:
                                self.f_body, WARN, BG).pack(fill="x", pady=(3, 0))
 
         # 酒瓶
-        if adv["bottles"]:
+        if adv["stage"] == "bottle" and adv["bottles"]:
             combo = adv.get("combo") or {}
             self.label(o, T(f"本轮酒组  基础{combo.get('total')} + 特殊{combo.get('special')}"
                             f" ×{combo.get('mult')} = 奖励 +{combo.get('bonus')} 金币",
