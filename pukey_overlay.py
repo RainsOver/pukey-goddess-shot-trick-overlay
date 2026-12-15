@@ -32,7 +32,7 @@ STATE_PATH = os.path.join(tempfile.gettempdir(), "pukey_overlay_state.json")
 BASE_DIR = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
 CONFIG_PATH = os.path.join(BASE_DIR, "overlay_config.json")
 GAME_PROCESS = "PUKEY_GODDESS_SHOT_TRICK-Win64-Shipping.exe"
-VERSION = "v1.8.6"
+VERSION = "v1.8.7"
 WIDTH = 392
 MIN_WIDTH = 260
 MAX_WIDTH = 560
@@ -1448,8 +1448,13 @@ def build_advice(d, goal=None, reveal=True):
     else:
         stage = "other"
 
+    # 对局中的动画/准备间隙：酒瓶可能已经是 5 瓶预置、酒杯为 0，甚至 turn 仍为 0；
+    # 只要还有对局残留数据就仍算在局内，不能退回「不在对局」的探索界面。
+    in_match = bool(pending_rule or rule_offer or glasses or disc_in_progress or bottles
+                    or (d.get("turn") or 0) > 0 or d.get("in_game") is True)
     out = {"p": p, "fam": fam, "glasses": [], "bottles": [], "cards": [],
-           "summary": "", "stage": stage, "pending_rule": pending_rule, "combo": None}
+           "summary": "", "stage": stage, "pending_rule": pending_rule, "combo": None,
+           "in_match": in_match}
 
     p_alc = p.get("alc") or 0
     p_max = p.get("max") or 1
@@ -2056,14 +2061,19 @@ class Overlay:
         title_lbl = self.label(head, T("⣿ 酒诡助手", "⣿ PukeyOverlay"), self.f_title, ACCENT, BG)
         title_lbl.pack(side="left")
         self.label(head, f" {VERSION}", self.f_small, "#6b4d5e", BG).pack(side="left")
-        # 游戏 ESC 菜单右上角的「轮」来自 CurrentRound（主线/挑战的轮次进度）；
-        # CurrentTurn 只是对局内的 TURN 计数，不能当作轮次。
-        round_no = d.get("round")
+        # 游戏 ESC 菜单右上角的「轮」是含挑战跳轮的显示轮次（display_round = 当前层级胜场 + 1）；
+        # CurrentRound 在跳轮后可能不更新，旧桥接仍退回它。CurrentTurn 只是对局内 TURN。
+        round_no = d.get("display_round")
+        if round_no is None:
+            round_no = d.get("round")
         if round_no is None:
             round_no = d.get("turn", "?")
         round_txt = T(f"轮{round_no}", f"R{round_no}")
-        stage_txt = T({"glass": "选杯", "bottle": "选酒组合", "rule": "改规则", "discard": "弃牌", "other": "探索/剧情"}.get(adv["stage"], "等待"),
-                      {"glass": "Glasses", "bottle": "Lock-in", "rule": "Rule change", "discard": "Discard", "other": "Explore/Story"}.get(adv["stage"], "Waiting"))
+        if adv["stage"] == "other" and adv.get("in_match"):
+            stage_txt = T("对局中", "In match")
+        else:
+            stage_txt = T({"glass": "选杯", "bottle": "选酒组合", "rule": "改规则", "discard": "弃牌", "other": "探索/剧情"}.get(adv["stage"], "等待"),
+                          {"glass": "Glasses", "bottle": "Lock-in", "rule": "Rule change", "discard": "Discard", "other": "Explore/Story"}.get(adv["stage"], "Waiting"))
         stage_lbl = self.label(head, f"  {round_txt} · {stage_txt}",
                                self.f_small, DIM, BG)
         stage_lbl.pack(side="left")
@@ -2131,7 +2141,7 @@ class Overlay:
 
         tk.Frame(o, bg="#3a2233", height=1).pack(fill="x", pady=6)
 
-        if adv["stage"] == "other" and not adv.get("pending_rule"):
+        if adv["stage"] == "other" and not adv.get("pending_rule") and not adv.get("in_match"):
             self.label(o, T("当前不在对局中（酒吧探索 / 剧情过场）",
                             "Not in a match (bar exploration / story)"), self.f_body, DIM, BG).pack(pady=(6, 4))
             for step in gsteps[:4]:
@@ -2161,6 +2171,10 @@ class Overlay:
             if st.get("tp") is not None:
                 self.label(row, f"  TP {fmt_int(st.get('tp'))}", self.f_small, DIM, BG).pack(side="left")
             self.bar(o, alc, mx, cc)
+
+        if adv["stage"] == "other":
+            self.label(o, T("等待动画 / 下一阶段…", "Waiting for animation / next phase…"),
+                       self.f_small, DIM, BG).pack(fill="x", pady=(3, 0))
 
         # 摘要
         if adv.get("summary"):
@@ -2431,7 +2445,8 @@ class Overlay:
                        tuple(c.get("card") for c in (rnd.get("cards") or [])))
         return repr((
             goal_key, bool(reveal),
-            adv["stage"], d.get("turn"), d.get("coins"), d.get("round"),
+            adv["stage"], bool(adv.get("in_match")), d.get("turn"), d.get("coins"),
+            d.get("round"), d.get("display_round"),
             p.get("alc"), p.get("max"), p.get("tp"), p.get("bust"),
             fam.get("alc"), fam.get("max"), fam.get("tp"),
             glasses, bottles, cards, adv.get("summary"),

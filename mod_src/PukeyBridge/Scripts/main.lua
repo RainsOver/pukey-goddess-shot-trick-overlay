@@ -312,6 +312,8 @@ local function build_state()
     s.reverse = get(sub, "bIsReverseGlassSelect")
     s.event = get(sub, "bIsEventScene")
     s.cheer1 = get(sub, "bIsFinished1stCheer")
+    -- 对局阶段（含发牌/动画过渡）；酒吧探索/剧情过场时为 false
+    s.in_game = get(sub, "bIsGamePhase")
 
     local p = get(sub, "Player")
     local b = get(sub, "Bartender")
@@ -355,7 +357,16 @@ local function build_state()
     if progs and progs[1] then
         local prog = progs[1]
         s.coins = get(prog, "CurrentCoins")
-        s.round = get(prog, "CurrentRound")
+        local raw_round = get(prog, "CurrentRound")
+        local win_count = get(prog, "CurrentLevelWinCount")
+        s.round = raw_round
+        s.round_raw = raw_round
+        s.cleared_round = get(prog, "ClearedRound")
+        s.level_win_count = win_count
+        s.round_number = safe(function() return sub:GetCurrentRoundNumber() end)
+        -- 挑战模式「花 400/800 金币跳 5/10 轮」会推进层级胜场，但 CurrentRound 可能不跟着变；
+        -- 游戏画面（ESC 右上角/HUD）的「轮」= 当前层级胜场 + 1，跳轮后仍与画面一致。
+        s.display_round = (win_count ~= nil and win_count + 1) or s.round_number or raw_round
         s.level = get(prog, "CurrentGameLevel")
         s.lp = get(prog, "CurrentLP")
         s.maxlp = get(prog, "CurrentMaxLP")
@@ -541,7 +552,7 @@ local function state_json(s)
     table.insert(parts, ',"turn":' .. jnum(s.turn) .. ',"phase":' .. jnum(s.phase))
     table.insert(parts, ',"coinflip":' .. jbool(s.coinflip) .. ',"gauge":' .. jnum(s.gauge))
     table.insert(parts, ',"reverse":' .. jbool(s.reverse) .. ',"event":' .. jbool(s.event))
-    table.insert(parts, ',"cheer1":' .. jbool(s.cheer1))
+    table.insert(parts, ',"cheer1":' .. jbool(s.cheer1) .. ',"in_game":' .. jbool(s.in_game))
     if s.game_lang ~= nil then
         table.insert(parts, ',"game_lang":' .. jesc(s.game_lang))
     end
@@ -555,7 +566,10 @@ local function state_json(s)
     table.insert(parts, ',"glasses":[' .. glasses_json(s.glasses) .. ']')
     table.insert(parts, ',"cards":[' .. cards_json(s.cards or {}) .. ']')
     table.insert(parts, ',"famskills":[' .. famskills_json(s.famskills) .. ']')
-    table.insert(parts, ',"coins":' .. jnum(s.coins) .. ',"round":' .. jnum(s.round) .. ',"level":' .. jnum(s.level))
+    table.insert(parts, ',"coins":' .. jnum(s.coins) .. ',"round":' .. jnum(s.round) ..
+        ',"display_round":' .. jnum(s.display_round) .. ',"round_raw":' .. jnum(s.round_raw) ..
+        ',"level_win_count":' .. jnum(s.level_win_count) .. ',"round_number":' .. jnum(s.round_number) ..
+        ',"cleared_round":' .. jnum(s.cleared_round) .. ',"level":' .. jnum(s.level))
     table.insert(parts, ',"lp":' .. jnum(s.lp) .. ',"maxlp":' .. jnum(s.maxlp) .. ',"handlimit":' .. jnum(s.handlimit))
     table.insert(parts, ',"hand_limit":' .. jnum(s.hand_limit))
     if s.discard ~= nil then
@@ -696,16 +710,18 @@ local function write_state()
         local sig = table.concat({
             tostring(s.turn), tostring(s.phase), tostring(s.p and s.p.alc), tostring(s.fam and s.fam.alc),
             tostring(#s.bottles), tostring(#s.glasses), tostring(s.coins),
+            tostring(s.round), tostring(s.display_round), tostring(s.level_win_count),
         }, "|")
         if sig ~= last_sig then
             last_sig = sig
             local ev = io.open(OUT_EVENT, "a")
             if ev then
-                ev:write(string.format("%s turn=%s phase=%s p=%s/%s tp=%s fam=%s/%s bottles=%d glasses=%d coins=%s\n",
+                ev:write(string.format("%s turn=%s phase=%s p=%s/%s tp=%s fam=%s/%s bottles=%d glasses=%d coins=%s round=%s win=%s display=%s\n",
                     os.date("%H:%M:%S"), tostring(s.turn), tostring(s.phase),
                     tostring(s.p and s.p.alc), tostring(s.p and s.p.max), tostring(s.p and s.p.tp),
                     tostring(s.fam and s.fam.alc), tostring(s.fam and s.fam.max),
-                    #s.bottles, #s.glasses, tostring(s.coins)))
+                    #s.bottles, #s.glasses, tostring(s.coins),
+                    tostring(s.round), tostring(s.level_win_count), tostring(s.display_round)))
                 ev:close()
             end
         end
@@ -882,4 +898,3 @@ RegisterKeyBindAsync(Key.F7, {}, function() ExecuteInGameThread(deep_dump) end)
 RegisterKeyBindAsync(Key.F8, {}, function() ExecuteInGameThread(db_dump) end)
 
 print("[PukeyBridge] loaded; state -> " .. OUT_STATE)
-

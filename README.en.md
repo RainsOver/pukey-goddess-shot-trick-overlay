@@ -15,7 +15,7 @@ The overlay sits next to the game window and shows:
   rules depend on her current intoxication and distance to bust/overkill
 - **Discard priority** when over the hand limit
 - **11 ending routes**: click the goal row to switch ending; battle advice adapts
-- **Header round**: the round shown on the game's ESC screen (story / 99 Showdowns), not the in-match TURN counter
+- **Header round**: the round shown on the game's ESC screen (story / 99 Showdowns, including +5/+10 skipped rounds), not the in-match TURN counter
 - **Story achievement tips** while exploring (keys, Goddess Fragment, Pandora paintings, Cursed Souls); hidden in Challenge Mode (Level 5)
 - **Gameplay mode**: turn ABV peek off (Ctrl+F8) for a true Russian-roulette feel — the overlay then shows
   only the ABV pool, bust probability, expected value and possible cards
