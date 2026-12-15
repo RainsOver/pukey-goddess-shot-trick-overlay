@@ -9,7 +9,9 @@ The overlay sits next to the game window and shows:
 - **Card usability and advice** (Check / Double-Fist / Cool Off / Demon's Blessing / Bell of Confusion /
   Breakthrough / Doping / Heaven or Hell / Pukey Kiss / Resetting Shot / Demon's Liver / Bad Buzz)
 - **Which card each drink grants** (e.g. `Satavodka +5 → Card: Breakthrough`)
-- **Femme's Rule suggestions** with reroll-vs-accept star rating and cost (16 rules)
+- **Femme's Rule suggestions** with reroll-vs-accept star rating and cost (16 rules); Double/Triple severity is
+  dynamic — below half intoxication they help you stack intoxication and unlock/strengthen cards, near max they
+  are dangerous, and Femme being near her max makes high ABV favorable
 - **Discard priority** when over the hand limit
 - **11 ending routes**: click the goal row to switch ending; battle advice adapts
 - **Gameplay mode**: turn ABV peek off (Ctrl+F8) for a true Russian-roulette feel — the overlay then shows
