@@ -32,7 +32,7 @@ STATE_PATH = os.path.join(tempfile.gettempdir(), "pukey_overlay_state.json")
 BASE_DIR = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
 CONFIG_PATH = os.path.join(BASE_DIR, "overlay_config.json")
 GAME_PROCESS = "PUKEY_GODDESS_SHOT_TRICK-Win64-Shipping.exe"
-VERSION = "v1.8.0"
+VERSION = "v1.8.2"
 WIDTH = 392
 MIN_WIDTH = 260
 MAX_WIDTH = 560
@@ -638,6 +638,26 @@ def canonical_rule_key(name):
     return r["name"] if r else str(name or "").strip()
 
 
+# 规则 ID → 目录名（来自游戏 F8 FamSkill 导出，2026-12-16；只登记已确认的，未知 id 仍按名字匹配）
+RULE_ID_MAP = {
+    1: "双倍",
+    3: "酒后水",
+    4: "地狱生命之水",
+    5: "炼狱七宗罪",
+    7: "混沌诡计",
+}
+
+
+def rule_offer_name(o):
+    """候选规则的展示名：有已知 id 时以 id 为准（避免未本地化名字），否则用 name"""
+    if not isinstance(o, dict):
+        return None
+    rid = o.get("id")
+    if isinstance(rid, int) and rid in RULE_ID_MAP:
+        return RULE_ID_MAP[rid]
+    return o.get("name")
+
+
 def match_rule(name):
     low = str(name or "").lower()
     # 先精确匹配，避免「地狱生命之水」被「水」抢先匹配成「酒后水」
@@ -982,18 +1002,40 @@ def build_advice(d, goal=None, reveal=True):
     bottles = d.get("bottles") or []
     cards = d.get("cards") or []
     pending_rule = d.get("pending_rule")
-    if isinstance(pending_rule, dict) and not valid_rule_name(pending_rule.get("name")):
-        pending_rule = None
+    dinfo0 = d.get("discard") or {}
+    required0 = int(dinfo0.get("required") or 0)
+    selected0 = int(dinfo0.get("selected") or 0)
+    if "discard_mode" in d:
+        disc_in_progress = bool(d.get("discard_mode"))
+        disc_active = disc_in_progress
+    else:
+        # 旧桥接不写 discard_mode：用「还要弃几张」推断
+        disc_in_progress = required0 > 0 and selected0 < required0
+        disc_active = disc_in_progress
+    if isinstance(pending_rule, dict):
+        nm0 = rule_offer_name(pending_rule)
+        if not valid_rule_name(nm0):
+            pending_rule = None
+        elif nm0 != pending_rule.get("name"):
+            pending_rule = dict(pending_rule, name=nm0)
     offers = []
     raw_offers = d.get("rule_offers")
-    if isinstance(raw_offers, list):
+    if not disc_in_progress and isinstance(raw_offers, list):
         for o in raw_offers:
-            if isinstance(o, dict) and valid_rule_name(o.get("name")):
-                offers.append(o)
-    if not offers:
+            if isinstance(o, dict):
+                nm = rule_offer_name(o)
+                if valid_rule_name(nm):
+                    offers.append(dict(o, name=nm))
+    if not disc_in_progress and not offers:
         single = d.get("rule_offer")
-        if isinstance(single, dict) and valid_rule_name(single.get("name")):
-            offers = [single]
+        if isinstance(single, dict):
+            nm = rule_offer_name(single)
+            if valid_rule_name(nm):
+                offers = [dict(single, name=nm)]
+    if disc_in_progress:
+        # 弃牌阶段游戏已经预掷了下一条规则；真正到「更改规则」界面时会重新随机
+        pending_rule = None
+        offers = []
     # 去重（同一规则的不同写法只留一条，例如「ダブル」与「双倍」）
     dedup = []
     seen_keys = set()
@@ -1283,7 +1325,7 @@ def build_advice(d, goal=None, reveal=True):
     hand_limit = d.get("hand_limit") or d.get("handlimit") or 4
     dinfo = d.get("discard") or {}
     required = int(dinfo.get("required") or 0)
-    disc_active = bool(d.get("discard_mode")) or required > 0
+    # disc_active 已在 build_advice 开头按 discard_mode / 已选数算好（弃牌结束后不再显示旧提示）
     over = len(cards) - int(hand_limit or 4)
     if cards and (disc_active or over >= 3):
         counts = {}

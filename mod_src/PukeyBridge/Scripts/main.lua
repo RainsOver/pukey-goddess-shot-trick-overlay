@@ -320,8 +320,21 @@ local function build_state()
     s.bottles = collect_bottles(sub)
     s.glasses = collect_glasses(sub)
     s.famskills = collect_famskills(sub)
+    -- 弃牌阶段先探测：此时 LastSuggestedFamSkill 是游戏预掷的下一条规则，
+    -- 真正进入「更改规则」界面时会重新随机，不能提前当作候选规则显示。
+    local hws = safe(function() return FindAllOf("BCS_HandCardsWidget") end)
+    local discarding = false
+    if hws then
+        for _, w in ipairs(hws) do
+            if valid(w) and get(w, "bDiscardMode") then
+                discarding = true
+                s.discard_mode = true
+                break
+            end
+        end
+    end
     local pending = get(sub, "PendingNextFamSkill") or get(sub, "LastSuggestedFamSkill")
-    if valid(pending) then
+    if valid(pending) and not discarding then
         local pid = get(pending, "SkillItemID")
         local pname = ftext(pending, "ItemName")
         if pname ~= nil and pname ~= "" then
@@ -375,15 +388,7 @@ local function build_state()
             end
         end
     end
-    local hws = safe(function() return FindAllOf("BCS_HandCardsWidget") end)
-    if hws then
-        for _, w in ipairs(hws) do
-            if valid(w) and get(w, "bDiscardMode") then
-                s.discard_mode = true
-                break
-            end
-        end
-    end
+    -- （discard_mode 已在函数开头探测，见上方 discarding）
 
     -- 梵诡（规则）选择界面（可能同时出现主规则 + 搭档规则）
     local gauge = get(sub, "FamRuleGauge") or 0
@@ -449,7 +454,7 @@ local function build_state()
     end
 
     -- 1) 子系统上的规则对象（主规则 + 搭档规则，两套）
-    if gauge >= gauge_max then
+    if gauge >= gauge_max and not discarding then
         local keys = {"LastSuggestedFamSkill", "LastSuggestedFamSkillPartner",
                       "PendingNextFamSkill", "PendingNextFamSkillPartner",
                       "CurrentFamSkill"}
@@ -461,7 +466,7 @@ local function build_state()
     end
 
     -- 2) 建议规则控件：Skill 或 TextBlock_SkillName
-    if gauge >= gauge_max and #offers == 0 and sg then
+    if gauge >= gauge_max and not discarding and #offers == 0 and sg then
         for i, w in ipairs(sg) do
             if valid(w) then
                 local sk = get(w, "Skill")
@@ -476,7 +481,7 @@ local function build_state()
     end
 
     -- 3) CurrentFamRule 控件：Current 对象或姓名 TextBlock
-    if gauge >= gauge_max and #offers == 0 and cwlist then
+    if gauge >= gauge_max and not discarding and #offers == 0 and cwlist then
         for i, w in ipairs(cwlist) do
             if valid(w) then
                 local cur = get(w, "Current")
