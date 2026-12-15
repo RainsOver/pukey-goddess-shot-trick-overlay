@@ -74,9 +74,10 @@ PukeyOverlay/
 
 - `strings`：界面文案，key 为中文原文（完整键列表见 `lang/en.json`）；
 - `cards`：key 为卡牌 ID（1–10、101–104、201–204），value 为 `{name, desc}`；
-- `rules`：key 为中文规则名（`双倍`、`三杯` 以外以 `en.json` 为准），value 为 `{name, desc}`；
-- `endings`：key 为结局 ID（`perdition`、`lussuria`、`cocytus`、`darling_died`、`self_pollution`、
-  `pandora`、`hell_within`、`stars`、`goddess`、`paradise`、`toast`），value 为 `{name, type, hint, steps}`；
+- `rules`：key 为中文规则名（见 `en.json`），value 为 `{name, desc}`；
+- `endings`：key 为结局 ID（`perdition`、`lussuria`、`stars`、`im_in`、`darling_died`、`self_pollution`、
+  `pandora`、`hell_within`、`goddess`、`paradise`、`toast`），value 为 `{name, type, hint, steps}`；
+  旧版配置里的 `cocytus` 仍会自动映射到 `im_in`；
 - `drinks`：key 为游戏内中文酒名，value 为你的语言酒名；
 - `souls`：key 为中文魂名（`色欲之魂Ⅰ` 等），value 为你的语言名。
 

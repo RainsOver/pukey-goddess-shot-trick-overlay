@@ -9,7 +9,7 @@ The overlay sits next to the game window and shows:
 - **Card usability and advice** (Check / Double-Fist / Cool Off / Demon's Blessing / Bell of Confusion /
   Breakthrough / Doping / Heaven or Hell / Pukey Kiss / Resetting Shot / Demon's Liver / Bad Buzz)
 - **Which card each drink grants** (e.g. `Satavodka +5 → Card: Breakthrough`)
-- **Femme's Rule suggestions** with reroll-vs-accept star rating and cost (15 rules)
+- **Femme's Rule suggestions** with reroll-vs-accept star rating and cost (16 rules)
 - **Discard priority** when over the hand limit
 - **11 ending routes**: click the goal row to switch ending; battle advice adapts
 - **Gameplay mode**: turn ABV peek off (Ctrl+F8) for a true Russian-roulette feel — the overlay then shows
@@ -22,8 +22,8 @@ The overlay sits next to the game window and shows:
 Download **`PukeyOverlay-Setup.exe`** from Releases. It bundles UE4SS v4.0.0, the PukeyBridge mod and the overlay.
 
 1. Close the game.
-2. Run `PukeyOverlay-Setup.exe` (the installer UI is currently Chinese; it auto-detects the game folder —
-   pink **开始安装** button = Install).
+2. Run `PukeyOverlay-Setup.exe` (the installer is Chinese/English and follows your system language; it auto-detects the game folder —
+   pink **Install** button = install).
 3. Pick where the overlay should live (default: `<game>\Binaries\Win64\PukeyOverlay`) and click install.
 4. A desktop shortcut **PukeyOverlay** is created.
 5. Start the game from Steam, then double-click the shortcut.
