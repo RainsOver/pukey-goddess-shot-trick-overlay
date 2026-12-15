@@ -32,7 +32,7 @@ STATE_PATH = os.path.join(tempfile.gettempdir(), "pukey_overlay_state.json")
 BASE_DIR = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
 CONFIG_PATH = os.path.join(BASE_DIR, "overlay_config.json")
 GAME_PROCESS = "PUKEY_GODDESS_SHOT_TRICK-Win64-Shipping.exe"
-VERSION = "v1.8.2"
+VERSION = "v1.8.3"
 WIDTH = 392
 MIN_WIDTH = 260
 MAX_WIDTH = 560
@@ -672,10 +672,150 @@ def match_rule(name):
     return None
 
 
-def rule_severity(rule, mode):
+def _is_mult_rule(rule):
+    """双倍/三倍：高酒精度是否有利，取决于当前醉意与手牌需求，不能给固定高分"""
+    return bool(rule) and rule.get("name") in ("双倍", "三倍")
+
+
+def _locked_card_count(d, p_alc=None):
+    """当前因醉意不足而用不了的主动卡数量"""
+    if p_alc is None:
+        p_alc = ((d or {}).get("p") or {}).get("alc") or 0
+    n = 0
+    for c in ((d or {}).get("cards") or []):
+        cid = c.get("id")
+        if cid in (101, 102, 103, 104, 201, 202, 203, 204):
+            continue
+        req = c.get("req") or 0
+        if req and req > p_alc:
+            n += 1
+    return n
+
+
+def mult_rule_severity(d, rule, mode=None):
+    """双倍/三倍在「正常/超醉胜利」路线下的综合严重度（0 好 ~ 100 坏）
+
+    依据：前期（玩家醉意 < 上限一半）叠醉意能解锁/强化手牌，是收益；
+    接近上限时高酒精度会把自己灌爆，是风险；
+    恶魔接近上限时，高酒精度也更容易把她灌爆，是收益。
+    """
+    p = (d or {}).get("p") or {}
+    fam = (d or {}).get("fam") or {}
+    try:
+        pa, pm = float(p.get("alc") or 0), float(p.get("max") or 1)
+        fa, fm = float(fam.get("alc") or 0), float(fam.get("max") or 1)
+    except Exception:
+        return None
+    pm = max(1.0, pm)
+    fm = max(1.0, fm)
+    pr = max(0.0, pa / pm)
+    fr = max(0.0, fa / fm)
+    triple = rule.get("name") == "三倍"
+    if triple:
+        if pr < 0.30:
+            sev = 15
+        elif pr < 0.45:
+            sev = 28
+        elif pr < 0.55:
+            sev = 50
+        elif pr < 0.65:
+            sev = 68
+        elif pr < 0.75:
+            sev = 82
+        elif pr < 0.85:
+            sev = 92
+        else:
+            sev = 95
+        mult = 3
+    else:
+        if pr < 0.35:
+            sev = 15
+        elif pr < 0.50:
+            sev = 25
+        elif pr < 0.60:
+            sev = 45
+        elif pr < 0.70:
+            sev = 60
+        elif pr < 0.80:
+            sev = 75
+        elif pr < 0.90:
+            sev = 88
+        else:
+            sev = 95
+        mult = 2
+    # 余量：最大值杯(+5)乘倍率后还喝不喝得下
+    head = pm - pa
+    if head <= 3 * mult:
+        sev += 15
+    elif head <= 5 * mult:
+        sev += 5
+    # 手里有因为醉意不足出不掉的牌 → 早期更需要叠醉意（高 ABV 有利）
+    locked = _locked_card_count(d, pa)
+    if locked and pr < 0.60:
+        sev -= min(16, 8 * locked)
+    # 恶魔接近上限 → 高酒精度更容易直接灌爆她（目标为胜利/超醉时都是利好）
+    f_head = fm - fa
+    if fr >= 0.75 or f_head <= 5:
+        sev -= 25
+    elif fr >= 0.60 or f_head <= 10:
+        sev -= 15
+    elif fr >= 0.50:
+        sev -= 5
+    # 硬币倍率是实打实的收益
+    sev -= 5
+    # 手里有保命牌（冷静/碎杯/呕吐之吻，且用得起）→ 风险略低
+    for c in ((d or {}).get("cards") or []):
+        if c.get("id") in (3, 6, 9) and (c.get("req") or 0) <= pa:
+            sev -= 4
+            break
+    # 超醉路线：把恶魔推到上限+10 是目标；她越接近上限越有利
+    if mode and mode in ("overkill", "pukey_finish") and f_head <= 15:
+        sev -= 8
+    return int(max(5, min(100, round(sev))))
+
+
+def mult_rule_note(d, rule):
+    """给双倍/三倍的评估加上当前醉意依据（中/英）"""
+    p = (d or {}).get("p") or {}
+    fam = (d or {}).get("fam") or {}
+    pa, pm = p.get("alc") or 0, p.get("max") or 1
+    fa, fm = fam.get("alc") or 0, fam.get("max") or 1
+    try:
+        pr = pa / max(1, pm)
+        fr = fa / max(1, fm)
+    except Exception:
+        return ""
+    if pr < 0.5:
+        ptxt = T(f"你 {pa}/{pm}（低于一半，适合叠醉意/解锁强化手牌）",
+                 f"You {pa}/{pm} (below half, good for stacking / unlocking & strengthening cards)")
+    elif pr < 0.7:
+        ptxt = T(f"你 {pa}/{pm}（过半，注意别喝爆）",
+                 f"You {pa}/{pm} (above half, watch the bust line)")
+    else:
+        ptxt = T(f"你 {pa}/{pm}（接近上限，高酒精度危险）",
+                 f"You {pa}/{pm} (near max, high ABV is risky)")
+    if fr >= 0.60 or (fm - fa) <= 10:
+        ftxt = T(f"恶魔 {fa}/{fm}（接近上限，容易灌爆她）",
+                 f"Femme {fa}/{fm} (near max, easy to bust)")
+    else:
+        ftxt = T(f"恶魔 {fa}/{fm}", f"Femme {fa}/{fm}")
+    locked = _locked_card_count(d, pa)
+    parts = [ptxt, ftxt]
+    if locked:
+        parts.append(T(f"有 {locked} 张牌因醉意不足不可用",
+                       f"{locked} card(s) locked by intoxication"))
+    return " · ".join(parts)
+
+
+def rule_severity(rule, mode, d=None):
     """把规则严重程度按目标路线换算成 0(好)~100(坏)"""
     base = rule["base"] if rule else 50
     tags = set(rule["tags"]) if rule else set()
+    # 双倍/三倍：正常/超醉路线下按当前醉意动态评估（早中期有利、接近上限才危险）
+    if _is_mult_rule(rule) and d and mode in ("normal", "overkill", "pukey_finish"):
+        dyn = mult_rule_severity(d, rule, mode)
+        if dyn is not None:
+            return dyn
     if mode in ("lose_overkill", "lose_final"):
         if "player_max_down" in tags:
             base = 20
@@ -709,7 +849,7 @@ def rule_severity(rule, mode):
 def _rule_detail(d, mode, offer):
     raw_name = offer.get("name") or "?"
     rule = match_rule(raw_name)
-    sev = rule_severity(rule, mode)
+    sev = rule_severity(rule, mode, d)
     # 手牌相关规则：手牌越好，被洗/被限制越亏
     if rule and "cards" in rule["tags"]:
         cards = d.get("cards") or []
@@ -723,7 +863,10 @@ def _rule_detail(d, mode, offer):
     sev = max(0, min(100, sev))
     lname, desc = rule_view(rule)
     name = raw_name if rule is None else lname
-    return {"name": name, "desc": desc, "severity": sev, "known": rule is not None}
+    note = ""
+    if _is_mult_rule(rule) and mode in ("normal", "overkill", "pukey_finish"):
+        note = mult_rule_note(d, rule)
+    return {"name": name, "desc": desc, "severity": sev, "known": rule is not None, "note": note}
 
 
 def evaluate_rules(d, goal, mode, offers):
@@ -1789,6 +1932,8 @@ class Overlay:
             for r in ev["rules"]:
                 self.label(box, T(f"梵诡：{r['name']}", f"Rule: {r['name']}"), self.f_body, ACCENT, BG2).pack(fill="x")
                 self.label(box, r["desc"], self.f_small, FG, BG2).pack(fill="x")
+                if r.get("note"):
+                    self.label(box, "   " + r["note"], self.f_small, DIM, BG2).pack(fill="x")
             stars = "★" * ev["stars"] + "☆" * (5 - ev["stars"])
             self.label(box, f"{ev['rec']}   {stars}", self.f_body,
                        WARN if ev["stars"] >= 3 else DIM, BG2).pack(fill="x")
