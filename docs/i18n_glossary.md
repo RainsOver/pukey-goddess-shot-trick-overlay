@@ -1,8 +1,8 @@
-# PukeyOverlay 中英对照表（v1 草案，待确认）
+# PukeyOverlay 中英对照表
 
-> 卡名/酒名来自游戏内 FText（`-culture=en` 实测导出）；梵诡名来自英文攻略并与游戏内实测对照；
+> 卡名 / 酒名来自游戏内 FText（`-culture=en` 实测导出）；梵诡名来自英文攻略并与游戏内实测对照；
 > 结局名来自英文攻略（游戏内没有可读的结局名 FText，只有结局 ID）。
-> 标记 ⚠ 的是我发现和现有中文描述不一致、需要顺手修正的条目。
+> 界面文案与完整 key 列表见 [`lang/en.json`](../lang/en.json)。
 
 ## 1. 界面通用词
 
@@ -16,12 +16,14 @@
 | 选酒组合 | Lock-in combo | 阶段名 |
 | 改规则 | Rule change | 阶段名 |
 | 探索/剧情 | Explore / Story | 阶段名 |
+| 对局中 | In match | 阶段名 |
 | 等待 | Waiting | |
+| 轮 | Round | 与游戏 ESC / HUD 轮次一致 |
+| 回合 | Turn | |
 | 玩家 / 恶魔 | Player / Femme | 游戏角色名 Femme Soule |
 | 醉意 | Intoxication | |
 | 上限 | Max | |
 | 金币 | Coins | |
-| 回合 | Turn | |
 | 残机 / LP | Lives (candles) | 蜡烛 = candle |
 | 手牌 | Hand | |
 | 手牌上限 | Hand limit | |
@@ -60,7 +62,7 @@
 | 受诅咒之魂 | Cursed Soul | |
 | 七宗罪之魂 | Sin Soul | |
 | 傲慢/怠惰/色欲/愤怒/贪婪/嫉妒/暴食 | Pride / Sloth / Lust / Wrath / Greed / Envy / Gluttony | |
-| 地狱的99番胜负 | 99 Showdowns in Hell | 标题菜单 |
+| 地狱的99场对决 | 99 Showdowns in Hell | 标题菜单 |
 | 想开门 / 封闭地狱 / 继续干杯 | Open the door / Close Hell / Keep toasting | 剧情选项 |
 | 吞下痛苦 / 畏惧现实的痛苦 | Swallow the pain / Fear the pain of reality | 剧情选项 |
 | 拖动标题 | Drag title | 底部提示 |
@@ -68,19 +70,19 @@
 
 ## 2. 卡牌（官方英文名，游戏内实测）
 
-| ID | 中文 | 官方英文 | 牌面效果（英文） | 现有中文描述 |
+| ID | 中文 | 官方英文 | 牌面效果（英文） | 中文描述 |
 | --- | --- | --- | --- | --- |
-| 1 | 查验 | **Check** | Reveals the contents of a glass. | 辨认一只酒杯里酒的种类 ✓ |
-| 2 | 双杯双饮 | **Double-Fist** | Pick two glasses to drink. | 选定 2 杯酒饮用 ✓ |
-| 3 | 冷静 | **Cool Off** | Reduces your intoxication and your max intoxication. | 醉意 -8，上限永久 -3 ✓ |
-| 4 | 恶魔的祝福 | **Demon's Blessing** | Multiplies a glass's alcohol content. | ⚠ 现写「特殊强化卡」→ 应改为「让一杯酒的度数翻倍」 |
-| 5 | 错乱之钟 | **Bell of Confusion** | Makes Femme drink two glasses. | ⚠ 现写「干涉选杯/逼对手多喝」→ 应改为「让恶魔一次喝两杯」 |
-| 6 | 碎杯破局 | **Breakthrough** | Smashes a glass so you don't drink that turn. | 打碎酒杯，跳过本轮饮酒 ✓ |
-| 7 | 兴奋剂 | **Doping** | Gives you Demon's Liver, reducing intoxication gain. | ⚠ 现写「短时间强化」→ 应改为「获得恶魔之肝，降低醉意增长」 |
-| 8 | 天堂地狱 | **Heaven or Hell** | Coins flip: turns a glass into Water or Hellspirytus. | 把一杯酒变成水或地狱生命之水 ✓ |
-| 9 | 呕吐之吻 | **Pukey Kiss** | Transfers your intoxication to Femme. | 把自身醉意转移给对方 ✓ |
-| 10 | 重置一饮 | **Resetting Shot** | Replaces your hand with different cards. | ⚠ 现写「重抽本轮酒杯」→ 应改为「把手牌换成随机新牌」 |
-| 101–104 | 恶魔之肝 Lv.1–MAX | **Demon's Liver Lv.1–MAX** | Passive: reduces intoxication gain. | 被动/强化 ✓ |
+| 1 | 查验 | **Check** | Reveals the contents of a glass. | 辨认一只酒杯里酒的种类 |
+| 2 | 双杯双饮 | **Double-Fist** | Pick two glasses to drink. | 选定 2 杯酒饮用 |
+| 3 | 冷静 | **Cool Off** | Reduces your intoxication and your max intoxication. | 醉意 -8，上限永久 -3 |
+| 4 | 恶魔的祝福 | **Demon's Blessing** | Multiplies a glass's alcohol content. | 让一杯酒的度数翻倍 |
+| 5 | 错乱之钟 | **Bell of Confusion** | Makes Femme drink two glasses. | 让恶魔一次喝两杯 |
+| 6 | 碎杯破局 | **Breakthrough** | Smashes a glass so you don't drink that turn. | 打碎酒杯，跳过本轮饮酒 |
+| 7 | 兴奋剂 | **Doping** | Gives you Demon's Liver, reducing intoxication gain. | 获得恶魔之肝，降低醉意增长 |
+| 8 | 天堂地狱 | **Heaven or Hell** | Coins flip: turns a glass into Water or Hellspirytus. | 把一杯酒变成水或地狱生命之水 |
+| 9 | 呕吐之吻 | **Pukey Kiss** | Transfers your intoxication to Femme. | 把自身醉意转移给对方 |
+| 10 | 重置一饮 | **Resetting Shot** | Replaces your hand with different cards. | 把手牌换成随机新牌 |
+| 101–104 | 恶魔之肝 Lv.1–MAX | **Demon's Liver Lv.1–MAX** | Passive: reduces intoxication gain. | 被动：降低醉意增长 |
 | 201–204 | 烂醉 Lv.1–MAX | **Bad Buzz Lv.1–MAX** | Bad card: drinks give +2 intoxication. | 游戏内中文是「烂醉」（旧写法「坏嗡嗡」） |
 
 ## 3. 酒（官方英文名 + 度数，游戏内实测）
@@ -94,13 +96,13 @@
 | **Mammotreau** | 玛门君度 | 5 | Greed | Demon's Blessing |
 | **Leviavit** | 利维坦阿夸维特 | 5 | Envy | Resetting Shot |
 | **Beelzebourbon** | 别西卜波本 | 5 | Gluttony | Doping |
-| **Hellmouth** | 地狱之口 | 1 | — | — |
+| **Hellmouth** | 地狱之口 / 地狱味美思 | 1 | — | — |
 | **Hellquila** | 地狱龙舌兰 | 5 | — | — |
 | **Hellspirytus** | 地狱生命之水 | 9 | — | — |
 | **Water** | 水 | −3 | — | — |
 | **Astaquila** | 阿斯塔龙舌兰 | 1 | 规则专用 | — |
 
-## 4. 梵诡（规则）
+## 4. 梵诡（规则，共 16 条）
 
 | 中文（游戏内实测） | 官方英文 | 效果（英文） |
 | --- | --- | --- |
@@ -119,6 +121,7 @@
 | 宿醉 | **Hangover** | A random card in your hand becomes Bad Buzz. |
 | 梵的祝福 | **Femme's Blessing** | Your max intoxication −10 unless your drink is stronger than Femme's. |
 | 诡计税 | **Trick Tax** | Using cards costs coins. |
+| 炼狱七宗罪 | **Inferno Seven** | Special sin drinks appear twice as often. |
 
 ## 5. 结局（11 个）
 
@@ -145,18 +148,8 @@
 | 推荐选左：撒旦伏特加 +15 → 40/84（余 44） | Pick Left: Satavodka +15 → 40/84 (44 left) |
 | 喝它得卡：碎杯破局 | Grants: Breakthrough |
 | 恶魔若喝 → 94/99 超醉 +0 | If Femme drinks → 94/99 Overkill +0 |
-| 本轮三杯喝了都会爆醉 —— 考虑用卡或放弃这轮 | All three bust you — use a card or skip this round |
+| 本轮三杯喝了都会爆醉 —— 考虑用卡或放弃这轮 | All three bust the player — use a card or skip this round |
 | 随机模式：位置未知；随机选一杯爆醉概率 1/3 | Random mode: positions hidden; random pick bust chance 1/3 |
 | 梵诡：终杯宣告 + 脑雾 —— …；更改花费 350（金币 999，剩 649）→ 强烈建议刷新 | Rules: Last Call + Brain Fog — …; change cost 350 (coins 999, 649 left) → strongly reroll |
 | 需要弃 2 张（已选 1），优先弃： | Discard 2 (1 selected); discard priority: |
-| 这条路线要输：不建议用（会救玩家或转移醉意） | This route wants a loss — don't use (it saves the player or transfers intoxication) |
-
-## 7. 需要确认的点
-
-1. **标题**：英文界面标题用 `PukeyOverlay` 还是 `Drunken Deception Assistant`？我建议 `PukeyOverlay`。
-2. **修正中文描述**：上面 ⚠ 的 4 张卡（恶魔的祝福 / 错乱之钟 / 兴奋剂 / 重置一饮）现有中文描述与游戏实际效果不符，是否一并修正？
-3. **结局英文名**：游戏内没有可读的结局名 FText，只能用攻略写法；如果英文版玩家有游戏内截图能确认，之后可校准。
-4. **人物名**：用 **Femme**（游戏内 Femme Soule），不用 Famm/法姆。
-5. **语言切换**：自动跟随游戏语言（英文游戏→英文界面），另提供手动切换行 `Language: 中文 / English`，接受吗？
-
-
+| 这条路线要输：不建议用（会救玩家或转移醉意） | This route wants a loss: don't use (it saves the player or moves intoxication) |

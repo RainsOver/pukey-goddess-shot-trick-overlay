@@ -6,13 +6,16 @@
 
 1. 游戏是**中文** → 浮窗用中文；
 2. 游戏是**英文** → 浮窗用英文；
-3. 游戏是**其他语言**（日/韩/法/德/俄/西/葡/土/波…）：
+3. 游戏是**其他语言**（日 / 韩 / 法 / 德 / 俄 / 西 / 葡 / 土 / 波…）：
    - 如果 `lang/<语言代码>.json` 存在 → 用该语言；
    - 不存在 → **回退英文**。
 
 也可以在浮窗里点 `Language: … ⇄` 手动切换（会把选择写进 `overlay_config.json` 的 `lang` 字段）。
 
-游戏语言由桥接插件从游戏里读取（UE `KismetInternationalizationLibrary.GetCurrentLanguage()`，例如 `de-DE`、`ja-JP`）。
+游戏语言由桥接插件尝试通过 UE 的 `KismetInternationalizationLibrary.GetCurrentLanguage()` 读取（例如 `de-DE`、`ja-JP`）。
+**当前部分环境下该接口可能返回空值**（读不到 `game_lang`），此时浮窗会依次回退：
+语言包的 `detect` 关键词 → 游戏窗口标题 → 系统语言。
+因此社区语言包**建议务必提供 `detect` 列表**（见下文），否则在 `game_lang` 不可用时就只能靠窗口标题 / 系统语言判断。
 
 ## 语言文件放哪
 
@@ -32,11 +35,12 @@ PukeyOverlay/
 
 ## 怎么做一个新语言
 
-1. 复制 `lang/en.json` 为 `lang/<语言代码>.json`；
+1. 复制 [`lang/en.json`](../lang/en.json) 为 `lang/<语言代码>.json`；
 2. 把 `"name"` 改成该语言的语言名（显示在浮窗语言切换里），例如 `"Deutsch"`；
-3. 翻译各表中 **key 保持不变、只改 value**（key 是中文原文或卡牌/结局 ID；界面标签「玩家」的键已更新，旧语言包里的旧角色标签键仍兼容）；
+3. 翻译各表中 **key 保持不变、只改 value**（key 是中文原文或卡牌 / 结局 ID；界面标签「玩家」的键已更新，旧语言包里的旧角色标签键仍兼容）；
 4. 没翻译的 key 会自动回退英文，可以先交部分翻译；
-5. 把文件放进 `lang/` 测试，或直接提 PR 到本仓库的 `lang/` 目录。
+5. 为语言包补充 `detect` 列表（见下文，强烈建议）；
+6. 把文件放进 `lang/` 测试，或直接提 PR 到本仓库的 `lang/` 目录。
 
 ## 文件格式
 
@@ -44,15 +48,16 @@ PukeyOverlay/
 {
   "code": "de",
   "name": "Deutsch",
+  "detect": ["Prüfen", "Kotzkuss"],
   "strings": {
     "选杯": "Gläser",
-    "玩家": "Du",
+    "玩家": "Spieler",
     "恶魔": "Femme",
     "手牌建议": "Handhinweise"
   },
   "cards": {
     "1": {"name": "Prüfen", "desc": "Zeigt den Inhalt eines Glases."},
-    "9": {"name": "Kotzkuss", "desc": "Übertragt deine Trunkenheit auf Femme."}
+    "9": {"name": "Kotzkuss", "desc": "Überträgt die Trunkenheit des Spielers auf Femme."}
   },
   "rules": {
     "双倍": {"name": "Doppelt", "desc": "ABV x2 und Münzen x2; Femmes nächste Regel kommt schneller."}
@@ -72,7 +77,7 @@ PukeyOverlay/
 
 说明：
 
-- `strings`：界面文案，key 为中文原文（完整键列表见 `lang/en.json`）；
+- `strings`：界面文案，key 为中文原文（完整键列表见 [lang/en.json](../lang/en.json)）；
 - `cards`：key 为卡牌 ID（1–10、101–104、201–204），value 为 `{name, desc}`；
 - `rules`：key 为中文规则名（见 `en.json`），value 为 `{name, desc}`；
 - `endings`：key 为结局 ID（`perdition`、`lussuria`、`stars`、`im_in`、`darling_died`、`self_pollution`、
@@ -81,16 +86,20 @@ PukeyOverlay/
 - `drinks`：key 为游戏内中文酒名，value 为该语言的酒名；
 - `souls`：key 为中文魂名（`色欲之魂Ⅰ` 等），value 为该语言的名字。
 
-### 可选：detect 字段
+### 建议填写：detect 字段
 
-读取不到游戏语言时（例如桥接插件版本较旧），可以在语言文件里加一个 `detect` 列表，
-放几个**该语言独有的游戏内文本**（卡名/酒名），浮窗会用当前对局的卡名/酒名去匹配：
+**强烈建议社区语言包提供 `detect` 列表**。放 2~4 个**该语言独有的游戏内卡名 / 酒名**，
+浮窗会用当前对局的卡名 / 酒名去匹配，命中即判定为该语言：
 
 ```json
 "detect": ["Prüfen", "Kotzkuss"]
 ```
 
-命中就用该语言文件，没命中则回退英文。
+原因：桥接插件的 `GetCurrentLanguage()` 在当前部分环境下会返回空值，此时浮窗只能依次回退到
+`detect` → 游戏窗口标题 → 系统语言。`detect` 是其中最可靠的一环，不填就可能被误判成中文 / 英文。
+
+- 命中 → 用该语言文件；
+- 都没命中 → 再看窗口标题 / 系统语言，最后回退英文。
 
 ## 测试
 
@@ -100,4 +109,4 @@ PukeyOverlay/
 
 ## 安装器
 
-`PukeyOverlay-Setup.exe` 目前内置**中/英双语**，按系统语言自动选择（中文系统→中文，其它→英文）。
+`PukeyOverlay-Setup.exe` 目前内置**中 / 英双语**，按系统语言自动选择（中文系统 → 中文，其它 → 英文）。
