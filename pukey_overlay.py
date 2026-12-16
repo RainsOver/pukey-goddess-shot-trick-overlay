@@ -32,7 +32,7 @@ STATE_PATH = os.path.join(tempfile.gettempdir(), "pukey_overlay_state.json")
 BASE_DIR = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
 CONFIG_PATH = os.path.join(BASE_DIR, "overlay_config.json")
 GAME_PROCESS = "PUKEY_GODDESS_SHOT_TRICK-Win64-Shipping.exe"
-VERSION = "v1.8.8"
+VERSION = "v1.8.9"
 WIDTH = 392
 MIN_WIDTH = 260
 MAX_WIDTH = 560
@@ -649,7 +649,23 @@ RULE_ID_MAP = {
     4: "地狱生命之水",
     5: "炼狱七宗罪",
     7: "混沌诡计",
+    17: "梵的祝福",
 }
+
+
+def active_rule_keys(d):
+    """当前已生效的规则规范名集合（ID 优先，名字兜底，兼容游戏语言变化）"""
+    keys = set()
+    for f in ((d or {}).get("famskills") or []):
+        if not isinstance(f, dict):
+            continue
+        rid = f.get("id")
+        if isinstance(rid, int) and rid in RULE_ID_MAP:
+            keys.add(RULE_ID_MAP[rid])
+        nm = f.get("name")
+        if nm:
+            keys.add(canonical_rule_key(nm))
+    return keys
 
 
 def rule_offer_name(o):
@@ -841,6 +857,25 @@ def mult_rule_note(d, rule):
     return " · ".join(parts)
 
 
+def max_down_rule_note(d):
+    """梵的祝福：当前上限变化与可抢最高杯规避的说明"""
+    st = _state_ratios(d)
+    if st is None:
+        return ""
+    pa, pm, fa, fm, pr, fr, head, f_head = st
+    new_max = max(1.0, pm - 10.0)
+    parts = [
+        T(f"若未比梵烈：上限 {int(pm)}→{int(new_max)}（该规则每回合都可能触发）",
+          f"If not stronger than Femme: max {int(pm)}→{int(new_max)} (can trigger every turn)"),
+        T("可主动抢最高杯规避；三杯同度则无法保证",
+          "Take the strongest glass to avoid it; tied/equal glasses cannot guarantee it"),
+    ]
+    if head <= 20:
+        parts.append(T("接近上限时抢最高杯有爆醉风险",
+                       "Near max, taking the strongest glass risks a bust"))
+    return " · ".join(parts)
+
+
 def dynamic_rule_severity(rule, mode, d, goal_key=None):
     """正常/超醉路线下，除双倍/三倍外全部已知规则的动态严重度（None 表示不覆盖）"""
     if not rule or not d:
@@ -981,6 +1016,14 @@ def dynamic_rule_severity(rule, mode, d, goal_key=None):
             sev = 95
         else:
             sev = 30 + 60 * (pa / new_max)
+        # 不是一次性 -10：每回合失败都可能再掉；且必须放弃低度杯去抢最高杯。
+        sev += 10
+        if pr < 0.50:
+            sev -= 5      # 低醉意时抢最高杯与叠醉意方向一致
+        if head <= 10:
+            sev += 10
+        elif head <= 20:
+            sev += 5
         if 3 in usable_ids:
             sev -= 5
         return clamp(sev)
@@ -1089,6 +1132,8 @@ def _rule_detail(d, mode, offer, goal_key=None):
     note = ""
     if _is_mult_rule(rule) and mode in ("normal", "overkill", "pukey_finish"):
         note = mult_rule_note(d, rule)
+    elif rule and rule.get("name") == "梵的祝福" and mode in ("normal", "overkill", "pukey_finish"):
+        note = max_down_rule_note(d)
     return {"name": name, "desc": desc, "severity": sev, "known": rule is not None, "note": note}
 
 
@@ -1297,6 +1342,27 @@ def card_usable(c, p):
     return (p.get("alc") or 0) >= req
 
 
+def effective_glass_abv(g):
+    """玻璃杯当前有效度数：基础 Alcohol × 玻璃 EffectToDrink.Multiplier
+
+    恶魔的祝福卡片会把 EffectToDrink.Multiplier 设为 2，游戏顶部显示也是翻倍后的值；
+    旧桥接没有 em 字段时回退基础度数。
+    """
+    base = (g or {}).get("a")
+    if base is None:
+        return None
+    try:
+        mult = float((g or {}).get("em") or 1.0)
+    except (TypeError, ValueError):
+        mult = 1.0
+    if mult <= 0:
+        mult = 1.0
+    try:
+        return int(round(float(base) * mult))
+    except (TypeError, ValueError):
+        return base
+
+
 # 酒 → 七宗罪专属酒诡卡（喝到对应地狱之酒后，下个抽牌阶段得到对应卡）
 DRINK_CARDS = [
     {"keys": ["路西法", "lucifer"], "card": "天堂地狱", "soul": "傲慢之魂Ⅰ"},
@@ -1460,6 +1526,8 @@ def build_advice(d, goal=None, reveal=True):
     p_max = p.get("max") or 1
     f_alc = fam.get("alc") or 0
     f_max = fam.get("max") or 1
+    active_rules = active_rule_keys(d)
+    blessing_active = "梵的祝福" in active_rules
 
     # ---- 酒杯
     if glasses and stage == "glass":
@@ -1468,7 +1536,7 @@ def build_advice(d, goal=None, reveal=True):
                                                           [str(i + 1) for i in range(len(ordered))])
         entries = []
         for idx, g in enumerate(ordered):
-            a = g.get("a")
+            a = effective_glass_abv(g)
             if a is None:
                 continue
             after = p_alc + a
@@ -1510,8 +1578,35 @@ def build_advice(d, goal=None, reveal=True):
                 score += 2.0
             e["score"] = score
 
+        blessing_note = ""
         if safe:
             best = max(safe, key=lambda e: e["score"])
+            # 梵的祝福：若没喝得比梵烈，玩家上限 -10。玩家能先手选杯，
+            # 通常主动拿最高度数就能满足；三杯同度时无法靠选杯规避。
+            if blessing_active and mode != "cooloff" and len(entries) >= 2:
+                vals = [e["a"] for e in entries]
+                all_equal = max(vals) == min(vals)
+                max_a = max(vals)
+                max_safe = [e for e in safe if e["a"] == max_a]
+                if all_equal:
+                    blessing_note = T(
+                        "；梵的祝福：三杯同度，无法靠选杯规避（上限可能-10）",
+                        " · Femme's Blessing: all three glasses are equal; max -10 cannot be avoided by glass choice")
+                elif max_safe:
+                    best = max(max_safe, key=lambda e: e["score"])
+                    tie = sum(1 for e in entries if e["a"] == max_a) > 1
+                    if tie:
+                        blessing_note = T(
+                            "；梵的祝福：最高度数有并列，仍可能无法保证比梵烈",
+                            " · Femme's Blessing: highest ABV is tied; being stronger than Femme is not guaranteed")
+                    else:
+                        blessing_note = T(
+                            f"；梵的祝福：主动喝最高度数 {best['a']:+d}，避免上限-10",
+                            f" · Femme's Blessing: take the strongest {best['a']:+d} to avoid -10 max")
+                else:
+                    blessing_note = T(
+                        "；梵的祝福：最高杯会喝爆，本轮先保命（上限可能-10）",
+                        " · Femme's Blessing: the strongest glass would bust; survival first (max may drop 10)")
         else:
             best = max(entries, key=lambda e: -e["after"]) if entries else None
         for e in entries:
@@ -1534,6 +1629,8 @@ def build_advice(d, goal=None, reveal=True):
                                    "All three glasses bust you — use a card or skip this round")
             if safe and best is not None and best.get("card"):
                 out["summary"] += T(f"；喝它得卡：{best['card']}", f" · Grants: {card_txt(best['card'])}")
+            if blessing_note:
+                out["summary"] += blessing_note
 
         # ---- 按目标结局覆盖选杯建议
         if entries:
@@ -1657,7 +1754,7 @@ def build_advice(d, goal=None, reveal=True):
                      "The overlay shows true values; only for face-down setups or stacking" if usable
                      else f"Needs {need} intoxication")
         elif cid == 2:
-            lows = sorted(g.get("a") or 0 for g in glasses)
+            lows = sorted((effective_glass_abv(g) or 0) for g in glasses)
             if usable and len(lows) >= 2 and p_alc + lows[0] + lows[1] < p_max - 2:
                 hint = T("可选：两杯都低，窗口安全", "Optional: both other glasses are low, safe window")
             else:
@@ -1679,7 +1776,7 @@ def build_advice(d, goal=None, reveal=True):
             else:
                 hint = T("斩杀或保命用", "For finishing or saving yourself")
         elif cid == 6:
-            if usable and glasses and all((p_alc + (g.get("a") or 0)) >= p_max for g in glasses):
+            if usable and glasses and all((p_alc + (effective_glass_abv(g) or 0)) >= p_max for g in glasses):
                 hint = T("推荐：这轮必爆，直接跳过饮酒", "Recommended: this round busts you, skip the drink")
             else:
                 hint = T("危险轮保命用", "For surviving dangerous rounds")
@@ -1720,7 +1817,7 @@ def build_advice(d, goal=None, reveal=True):
         for c in cards:
             counts[c.get("id")] = counts.get(c.get("id"), 0) + 1
         dup_seen = {}
-        any_bust = bool(glasses) and all((p_alc + (g.get("a") or 0)) >= p_max for g in glasses)
+        any_bust = bool(glasses) and all((p_alc + (effective_glass_abv(g) or 0)) >= p_max for g in glasses)
         ratio = p_alc / p_max if p_max else 0
         scored = []
         for idx, c in enumerate(cards):

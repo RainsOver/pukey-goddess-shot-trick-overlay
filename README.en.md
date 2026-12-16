@@ -5,7 +5,8 @@ An unofficial overlay assistant for **Drunken Goddess Reflux / PUKEY GODDESS SHO
 
 The overlay sits next to the game window and shows:
 
-- **True ABV of all three shot glasses**, the result of drinking, bust warnings, and what happens if Femme drinks
+- **Current effective ABV of all three shot glasses** (including card/rule multipliers such as Demon's Blessing),
+  the result of drinking, bust warnings, and what happens if Femme drinks
 - **Card usability and advice** (Check / Double-Fist / Cool Off / Demon's Blessing / Bell of Confusion /
   Breakthrough / Doping / Heaven or Hell / Pukey Kiss / Resetting Shot / Demon's Liver / Bad Buzz)
 - **Effective card requirements** from the game (card level / max-offset / rules); e.g., Pukey Kiss Lv.1 requires intoxication within 4 of the max
@@ -18,6 +19,8 @@ The overlay sits next to the game window and shows:
 - **11 ending routes**: click the goal row to switch ending; battle advice adapts
 - **Header round**: the round shown on the game's ESC screen (story / 99 Showdowns, including +5/+10 skipped rounds), not the in-match TURN counter
 - **Story achievement tips** while exploring (keys, Goddess Fragment, Pandora paintings, Cursed Souls); hidden in Challenge Mode (Level 5)
+- **Femme's Blessing**: weighted for its repeated per-turn max loss and the need to take the strongest glass; while active, the
+  overlay prefers the strongest glass (survival first if it would bust; normal best when all three are equal)
 - **Gameplay mode**: turn ABV peek off (Ctrl+F8) for a true Russian-roulette feel — the overlay then shows
   only the ABV pool, bust probability, expected value and possible cards
 - **Bilingual UI**: Chinese/English, auto-follows the game language, manual toggle available

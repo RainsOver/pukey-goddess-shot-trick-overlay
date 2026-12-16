@@ -161,8 +161,18 @@ local function collect_glasses(sub)
             local e = {}
             e.i = i - 1
             e.a = d and get(d, "Alcohol")
+            e.a_base = e.a
             e.fa = d and get(d, "FinalAlcohol")
             e.ra = d and get(d, "ResultAlcohol")
+            -- 恶魔的祝福等卡牌把 EffectToDrink.Multiplier 设为 2；当前有效度数 = Alcohol × 该倍数
+            local eff = safe(function() return g.EffectToDrink end)
+            if eff == nil then eff = get(g, "EffectToDrink") end
+            local em = nil
+            if eff ~= nil then
+                em = safe(function() return eff.Multiplier end)
+                if em == nil then em = get(eff, "Multiplier") end
+            end
+            e.em = em
             e.tp = d and get(d, "TP")
             e.sp = d and get(d, "bIsSpecial")
             e.name = d and ftext(d, "DrinkName")
@@ -695,8 +705,9 @@ function glasses_json(list)
     local out = {}
     for _, g in ipairs(list) do
         local p = {}
-        table.insert(p, '"i":' .. jnum(g.i))
-        table.insert(p, ',"a":' .. jnum(g.a) .. ',"fa":' .. jnum(g.fa) .. ',"ra":' .. jnum(g.ra) .. ',"tp":' .. jnum(g.tp))
+    table.insert(p, '"i":' .. jnum(g.i))
+    table.insert(p, ',"a":' .. jnum(g.a) .. ',"a_base":' .. jnum(g.a_base) .. ',"em":' .. jnum(g.em) ..
+        ',"fa":' .. jnum(g.fa) .. ',"ra":' .. jnum(g.ra) .. ',"tp":' .. jnum(g.tp))
         table.insert(p, ',"sp":' .. jbool(g.sp) .. ',"open":' .. jbool(g.open))
         table.insert(p, ',"knowp":' .. jbool(g.knowp) .. ',"knowb":' .. jbool(g.knowb) .. ',"sel":' .. jbool(g.sel))
         table.insert(p, ',"focus":' .. jbool(g.focus))
@@ -868,8 +879,8 @@ local function deep_dump()
         local glasses = collect_glasses(sub)
         table.insert(lines, "--- glasses: " .. tostring(#glasses))
         for _, g in ipairs(glasses) do
-            table.insert(lines, string.format("  [%d] a=%s fa=%s ra=%s tp=%s open=%s knowp=%s knowb=%s label=%s name=%s",
-                g.i, tostring(g.a), tostring(g.fa), tostring(g.ra), tostring(g.tp), tostring(g.open),
+            table.insert(lines, string.format("  [%d] a=%s em=%s fa=%s ra=%s tp=%s open=%s knowp=%s knowb=%s label=%s name=%s",
+                g.i, tostring(g.a), tostring(g.em), tostring(g.fa), tostring(g.ra), tostring(g.tp), tostring(g.open),
                 tostring(g.knowp), tostring(g.knowb), tostring(g.label), tostring(g.name)))
         end
         local progs = safe(function() return FindAllOf("BCS_PlayerProgressSubsystem") end)
