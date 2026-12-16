@@ -186,7 +186,48 @@ local function collect_glasses(sub)
     return list
 end
 
-local function collect_cards(prog)
+-- 游戏自己计算「有效出牌门槛」：处理卡牌等级、上限偏移、百分比和当前规则限制。
+-- 直接读 RequiredAlcohol 会得到 Pukey Kiss 的基础值 0，而不是画面上的 22。
+local TRICK_REQ_LIB_PATH = "/Script/Bacchus.Default__BCS_SkillDataFunctionLibrary"
+local trick_req_lib = nil
+
+local function get_trick_req_lib()
+    if trick_req_lib ~= nil and valid(trick_req_lib) then
+        return trick_req_lib
+    end
+    trick_req_lib = nil
+    local lib = safe(function()
+        if StaticFindObject ~= nil then
+            return StaticFindObject(TRICK_REQ_LIB_PATH)
+        end
+        return nil
+    end)
+    if lib ~= nil and valid(lib) then
+        trick_req_lib = lib
+        return lib
+    end
+    return nil
+end
+
+local function effective_trick_req(sub, prog, it)
+    local lib = get_trick_req_lib()
+    if lib == nil then return nil end
+    local v = safe(function() return lib:GetEffectiveTrickRequiredAlcohol(sub, it) end)
+    if v ~= nil then return v end
+    -- 世界上下文不可用时换玩家角色/进度子系统再试，最后回退原始 RequiredAlcohol
+    local player = get(sub, "Player")
+    if player ~= nil and valid(player) then
+        v = safe(function() return lib:GetEffectiveTrickRequiredAlcohol(player, it) end)
+        if v ~= nil then return v end
+    end
+    if prog ~= nil and valid(prog) then
+        v = safe(function() return lib:GetEffectiveTrickRequiredAlcohol(prog, it) end)
+        if v ~= nil then return v end
+    end
+    return nil
+end
+
+local function collect_cards(prog, sub)
     local list = {}
     if prog == nil then return list end
     local arr = get(prog, "CurrentSkillItems")
@@ -194,12 +235,19 @@ local function collect_cards(prog)
     for i = 1, n do
         local it = safe(function() return arr[i] end)
         if valid(it) then
+            local raw_req = get(it, "RequiredAlcohol")
+            local raw_pct = get(it, "bRequiredAlcoholIsPercentage")
+            local eff_req = effective_trick_req(sub, prog, it)
+            local use_eff = eff_req ~= nil
             table.insert(list, {
                 i = i - 1,
                 id = get(it, "SkillItemID"),
                 name = ftext(it, "ItemName"),
-                req = get(it, "RequiredAlcohol"),
-                reqpct = get(it, "bRequiredAlcoholIsPercentage"),
+                req = use_eff and eff_req or raw_req,
+                reqpct = use_eff and false or raw_pct,
+                req_eff = eff_req,
+                req_raw = raw_req,
+                req_raw_pct = raw_pct,
                 face = get(it, "bIsFaceDown"),
                 sealed = get(it, "bIsSealed"),
                 cansel = get(it, "bCanSelect"),
@@ -373,7 +421,7 @@ local function build_state()
         s.handlimit = get(prog, "BaseHandLimit")
         s.hand_limit = safe(function() return prog:GetHandLimit() end)
         if s.hand_limit == nil then s.hand_limit = s.handlimit end
-        s.cards = collect_cards(prog)
+        s.cards = collect_cards(prog, sub)
         local sd = get(prog, "NormalSaveData") or get(prog, "SaveData")
         if valid(sd) then
             s.achieved_endings = collect_int_array(get(sd, "AchievedEndingIDs"))
@@ -665,6 +713,8 @@ function cards_json(list)
         local p = {}
         table.insert(p, '"i":' .. jnum(c.i) .. ',"id":' .. jnum(c.id))
         table.insert(p, ',"name":' .. jesc(c.name) .. ',"req":' .. jnum(c.req))
+        table.insert(p, ',"req_eff":' .. jnum(c.req_eff) .. ',"req_raw":' .. jnum(c.req_raw) ..
+            ',"req_raw_pct":' .. jbool(c.req_raw_pct))
         table.insert(p, ',"reqpct":' .. jbool(c.reqpct) .. ',"face":' .. jbool(c.face) .. ',"sealed":' .. jbool(c.sealed))
         table.insert(p, ',"cansel":' .. jbool(c.cansel) .. ',"auto":' .. jbool(c.auto) .. ',"remain":' .. jnum(c.remain))
         table.insert(p, ',"special":' .. jbool(c.special) .. ',"unopened":' .. jbool(c.unopened))
@@ -825,11 +875,12 @@ local function deep_dump()
         local progs = safe(function() return FindAllOf("BCS_PlayerProgressSubsystem") end)
         if progs and progs[1] then
             dump_obj(lines, progs[1], "progress", 1)
-            local cards = collect_cards(progs[1])
+            local cards = collect_cards(progs[1], sub)
             table.insert(lines, "--- cards: " .. tostring(#cards))
             for _, c in ipairs(cards) do
-                table.insert(lines, string.format("  [%d] id=%s name=%s req=%s face=%s sealed=%s cansel=%s auto=%s",
-                    c.i, tostring(c.id), tostring(c.name), tostring(c.req), tostring(c.face),
+                table.insert(lines, string.format("  [%d] id=%s name=%s req=%s raw=%s eff=%s rawpct=%s face=%s sealed=%s cansel=%s auto=%s",
+                    c.i, tostring(c.id), tostring(c.name), tostring(c.req), tostring(c.req_raw),
+                    tostring(c.req_eff), tostring(c.req_raw_pct), tostring(c.face),
                     tostring(c.sealed), tostring(c.cansel), tostring(c.auto)))
             end
         end

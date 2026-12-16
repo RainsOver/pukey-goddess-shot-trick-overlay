@@ -8,6 +8,7 @@ The overlay sits next to the game window and shows:
 - **True ABV of all three shot glasses**, the result of drinking, bust warnings, and what happens if Femme drinks
 - **Card usability and advice** (Check / Double-Fist / Cool Off / Demon's Blessing / Bell of Confusion /
   Breakthrough / Doping / Heaven or Hell / Pukey Kiss / Resetting Shot / Demon's Liver / Bad Buzz)
+- **Effective card requirements** from the game (card level / max-offset / rules); e.g., Pukey Kiss Lv.1 requires intoxication within 4 of the max
 - **Which card each drink grants** (e.g. `Satavodka +5 → Card: Breakthrough`)
 - **Femme's Rule suggestions** with reroll-vs-accept star rating and cost (16 rules); **all rules are scored
   dynamically** from the current state — ABV rules are favorable when the player is below half intoxication and

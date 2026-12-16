@@ -32,7 +32,7 @@ STATE_PATH = os.path.join(tempfile.gettempdir(), "pukey_overlay_state.json")
 BASE_DIR = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
 CONFIG_PATH = os.path.join(BASE_DIR, "overlay_config.json")
 GAME_PROCESS = "PUKEY_GODDESS_SHOT_TRICK-Win64-Shipping.exe"
-VERSION = "v1.8.7"
+VERSION = "v1.8.8"
 WIDTH = 392
 MIN_WIDTH = 260
 MAX_WIDTH = 560
@@ -1671,7 +1671,9 @@ def build_advice(d, goal=None, reveal=True):
             else:
                 hint = T(f"醉意需 {need}", f"Needs {need} intoxication")
         elif cid == 9:
-            if usable and (f_max - f_alc) <= max(8, p_alc):
+            if not usable:
+                hint = T(f"醉意需 {need}", f"Needs {need} intoxication")
+            elif (f_max - f_alc) <= max(8, p_alc):
                 hint = T("推荐：把醉意甩给她，可能直接超醉",
                          "Recommended: dump your intoxication on her, likely Overkill")
             else:
